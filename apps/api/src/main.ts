@@ -43,10 +43,14 @@ async function bootstrap() {
     .addBearerAuth()
     .build();
 
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api/docs', app, document);
+  try {
+    const document = SwaggerModule.createDocument(app, config);
+    SwaggerModule.setup('api/docs', app, document);
+  } catch {
+    // Non-fatal in serverless environments where static Swagger UI assets may not be traced
+  }
 
-  const port = Number(process.env.API_PORT || 4000);
+  const port = Number(process.env.PORT || process.env.API_PORT || 4000);
   await app.listen(port);
   process.stdout.write(
     JSON.stringify({ level: 'info', msg: `API listening on port ${port}` }) + '\n',

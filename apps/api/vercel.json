@@ -1,0 +1,4 @@
+{
+  "buildCommand": "cd ../.. && pnpm --filter @adf/shared build && rm -rf apps/api/node_modules/@adf/shared && mkdir -p apps/api/node_modules/@adf/shared && cp -r packages/shared/package.json packages/shared/dist packages/shared/src apps/api/node_modules/@adf/shared/ && pnpm --filter @adf/api build",
+  "installCommand": "cd ../.. && pnpm install --no-frozen-lockfile"
+}
