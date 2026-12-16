@@ -1,0 +1,56 @@
+{
+  "brand": "Aligarh Doctor Finder",
+  "tagline": "Find Verified Doctors in Aligarh & Book Appointments Online",
+  "nav": {
+    "findDoctors": "Find Doctors",
+    "emergency": "Emergency",
+    "myBookings": "My Bookings",
+    "doctorPortal": "Doctor Portal",
+    "clinicPortal": "Clinic Desk",
+    "admin": "Admin",
+    "privacy": "Privacy"
+  },
+  "home": {
+    "heroTitle": "Trusted Doctors in Aligarh, Book in Under 60 Seconds",
+    "heroSubtitle": "Compare qualifications, experience, consultation fee & live timings across Ramghat Road, Civil Lines, Center Point, and AMU Medical Road.",
+    "searchPlaceholder": "Search specialty, doctor, or symptom (e.g. chest pain, sugar, daant dard)...",
+    "allAreas": "All Aligarh Areas",
+    "searchButton": "Search Doctors",
+    "nearMe": "Near Me",
+    "popularSpecialties": "Popular Specialties in Aligarh",
+    "popularAreas": "Browse by Aligarh Area",
+    "featuredDoctors": "Featured Doctors",
+    "sponsoredBadge": "Sponsored",
+    "healthTipsTitle": "Preventive Health Tips (Non-Diagnostic)",
+    "emergencyBanner": "Medical Emergency in Aligarh? Call 108 Ambulance or view Hospital Helplines"
+  },
+  "doctorCard": {
+    "verified": "Verified Reg.",
+    "yearsExp": "{years} yrs exp",
+    "feeLabel": "Consultation Fee",
+    "nextSlot": "Next Available",
+    "noSlots": "Check calendar",
+    "timings": "Timings",
+    "bookNow": "Book Appointment",
+    "viewProfile": "View Profile",
+    "directions": "Get Directions"
+  },
+  "booking": {
+    "step1": "1. Select Time Slot",
+    "step2": "2. Verify Mobile & Patient",
+    "step3": "3. Confirmed",
+    "holdBanner": "Slot reserved for {time} — complete verification to confirm.",
+    "sendOtp": "Send OTP",
+    "verifyOtp": "Verify & Continue",
+    "confirmBooking": "Confirm Appointment",
+    "consentText": "I consent to Aligarh Doctor Finder processing my name, mobile number, and booking details to schedule this clinic visit under the DPDP Act 2023.",
+    "downloadIcs": "Add to Calendar (.ics)",
+    "manageBooking": "Manage Booking"
+  },
+  "common": {
+    "loading": "Loading...",
+    "previewBanner": "Preview Mode: Showing sample Aligarh doctors. Connect NEXT_PUBLIC_API_URL to your live API for real-time bookings.",
+    "language": "हिंदी",
+    "grievance": "Grievance Officer"
+  }
+}

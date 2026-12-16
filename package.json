@@ -1,0 +1,32 @@
+{
+  "name": "aligarh-doctor-finder",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "pnpm@10.33.2",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "argon2",
+      "esbuild"
+    ]
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @adf/shared --filter @adf/api --filter @adf/worker --filter @adf/web dev",
+    "dev:api": "pnpm --filter @adf/api dev",
+    "dev:worker": "pnpm --filter @adf/worker dev",
+    "dev:web": "pnpm --filter @adf/web dev",
+    "build": "pnpm --filter @adf/shared build && pnpm --filter @adf/api build && pnpm --filter @adf/worker build && pnpm --filter @adf/web build",
+    "build:web": "pnpm --filter @adf/shared build && pnpm --filter @adf/web build",
+    "lint": "pnpm -r --if-present lint",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
+    "test:unit": "pnpm --filter @adf/shared test && pnpm --filter @adf/api test",
+    "test:integration": "pnpm --filter @adf/api test:integration",
+    "test:e2e": "pnpm --filter @adf/web test:e2e",
+    "db:migrate": "pnpm --filter @adf/api db:migrate",
+    "db:seed": "pnpm --filter @adf/api db:seed"
+  }
+}

@@ -1,0 +1,332 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useLocale } from 'next-intl';
+import { useRouter } from '@/i18n/routing';
+import { DoctorCard } from './DoctorCard';
+import { LeafletMap } from './LeafletMap';
+import { apiFetch } from '@/lib/api';
+import { AreaItem, DoctorSearchCard, filterFallbackDoctors, SpecialtyItem } from '@/lib/fallback-catalog';
+import { Filter, List, LocateFixed, Map as MapIcon, Search } from 'lucide-react';
+
+export function SearchClient({
+  initialItems,
+  specialties,
+  areas,
+  initialParams,
+  initialPreview,
+}: {
+  initialItems: DoctorSearchCard[];
+  specialties: SpecialtyItem[];
+  areas: AreaItem[];
+  initialParams: Record<string, string | undefined>;
+  initialPreview: boolean;
+}) {
+  const locale = useLocale() as 'en' | 'hi';
+  const router = useRouter();
+
+  const [q, setQ] = useState(initialParams.q || '');
+  const [specialty, setSpecialty] = useState(initialParams.specialty || '');
+  const [area, setArea] = useState(initialParams.area || '');
+  const [maxFee, setMaxFee] = useState(initialParams.maxFee || '');
+  const [minExperience, setMinExperience] = useState(initialParams.minExperience || '');
+  const [gender, setGender] = useState(initialParams.gender || '');
+  const [language, setLanguage] = useState(initialParams.language || '');
+  const [availability, setAvailability] = useState(initialParams.availability || '');
+  const [sort, setSort] = useState(initialParams.sort || 'relevance');
+  const [lat, setLat] = useState(initialParams.lat || '');
+  const [lng, setLng] = useState(initialParams.lng || '');
+
+  const [items, setItems] = useState<DoctorSearchCard[]>(initialItems);
+  const [loading, setLoading] = useState(false);
+  const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
+  const [isPreview, setIsPreview] = useState(initialPreview);
+
+  const runSearch = async (overrides?: Partial<Record<string, string>>) => {
+    const state = {
+      q,
+      specialty,
+      area,
+      maxFee,
+      minExperience,
+      gender,
+      language,
+      availability,
+      sort,
+      lat,
+      lng,
+      ...overrides,
+    };
+    const qs = new URLSearchParams();
+    Object.entries(state).forEach(([k, v]) => {
+      if (v) qs.set(k, v);
+    });
+    router.replace(`/search?${qs.toString()}`);
+
+    setLoading(true);
+    try {
+      const res = await apiFetch<{ items: DoctorSearchCard[] }>(`/search?${qs.toString()}`);
+      setItems(res.items);
+      setIsPreview(false);
+    } catch {
+      setItems(filterFallbackDoctors(state));
+      setIsPreview(true);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    setItems(initialItems);
+  }, [initialItems]);
+
+  const handleNearMe = () => {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition((pos) => {
+      const nextLat = pos.coords.latitude.toFixed(5);
+      const nextLng = pos.coords.longitude.toFixed(5);
+      setLat(nextLat);
+      setLng(nextLng);
+      setSort('distance');
+      runSearch({ lat: nextLat, lng: nextLng, sort: 'distance' });
+    });
+  };
+
+  const mapPins = items.map((doc) => ({
+    id: doc.doctorClinicId,
+    title: doc.name,
+    subtitle: `${doc.clinic.name} · ₹${doc.fee}`,
+    lat: doc.clinic.lat,
+    lng: doc.clinic.lng,
+  }));
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-6 space-y-5">
+      {isPreview && (
+        <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-2 text-xs text-sky-900">
+          {locale === 'hi'
+            ? 'प्रीव्यू डेटा दिखाया जा रहा है (लाइव API के लिए NEXT_PUBLIC_API_URL सेट करें)।'
+            : 'Preview catalog active. Connect NEXT_PUBLIC_API_URL for live database search.'}
+        </div>
+      )}
+
+      {/* Search Bar & Mode Toggle */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+        <div className="flex flex-col gap-2.5 sm:flex-row">
+          <div className="flex flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 min-h-[44px]">
+            <Search className="h-4 w-4 text-slate-400" />
+            <input
+              type="text"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder={
+                locale === 'hi'
+                  ? 'डॉक्टर, डिग्री या लक्षण (बुखार, शुगर, दांत दर्द)...'
+                  : 'Doctor, degree, or symptom (fever, sugar, daant dard)...'
+              }
+              className="w-full bg-transparent text-sm focus:outline-none"
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={handleNearMe}
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 text-sm font-semibold text-emerald-800"
+          >
+            <LocateFixed className="h-4 w-4" />
+            {locale === 'hi' ? 'मेरे पास' : 'Near Me'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => runSearch()}
+            className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white hover:bg-emerald-700"
+          >
+            {locale === 'hi' ? 'खोजें' : 'Apply'}
+          </button>
+        </div>
+
+        {/* Filters */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 pt-1">
+          <select
+            value={specialty}
+            onChange={(e) => {
+              setSpecialty(e.target.value);
+              runSearch({ specialty: e.target.value });
+            }}
+            className="min-h-[42px] rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium"
+          >
+            <option value="">{locale === 'hi' ? 'सभी विशेषज्ञता' : 'All Specialties'}</option>
+            {specialties.map((s) => (
+              <option key={s.id} value={s.slug}>
+                {locale === 'hi' ? s.nameHi : s.nameEn}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={area}
+            onChange={(e) => {
+              setArea(e.target.value);
+              runSearch({ area: e.target.value });
+            }}
+            className="min-h-[42px] rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium"
+          >
+            <option value="">{locale === 'hi' ? 'सभी क्षेत्र' : 'All Areas'}</option>
+            {areas.map((a) => (
+              <option key={a.id} value={a.slug}>
+                {locale === 'hi' ? a.nameHi : a.nameEn}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={maxFee}
+            onChange={(e) => {
+              setMaxFee(e.target.value);
+              runSearch({ maxFee: e.target.value });
+            }}
+            className="min-h-[42px] rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium"
+          >
+            <option value="">Any Fee</option>
+            <option value="400">Up to ₹400</option>
+            <option value="600">Up to ₹600</option>
+            <option value="900">Up to ₹900</option>
+          </select>
+
+          <select
+            value={minExperience}
+            onChange={(e) => {
+              setMinExperience(e.target.value);
+              runSearch({ minExperience: e.target.value });
+            }}
+            className="min-h-[42px] rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium"
+          >
+            <option value="">Any Experience</option>
+            <option value="5">5+ years</option>
+            <option value="10">10+ years</option>
+            <option value="15">15+ years</option>
+          </select>
+
+          <select
+            value={gender}
+            onChange={(e) => {
+              setGender(e.target.value);
+              runSearch({ gender: e.target.value });
+            }}
+            className="min-h-[42px] rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium"
+          >
+            <option value="">Any Gender</option>
+            <option value="female">Female Doctor</option>
+            <option value="male">Male Doctor</option>
+          </select>
+
+          <select
+            value={availability}
+            onChange={(e) => {
+              setAvailability(e.target.value);
+              runSearch({ availability: e.target.value });
+            }}
+            className="min-h-[42px] rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium"
+          >
+            <option value="">Any Availability</option>
+            <option value="today">Available Today</option>
+            <option value="tomorrow">Today or Tomorrow</option>
+          </select>
+
+          <select
+            value={sort}
+            onChange={(e) => {
+              setSort(e.target.value);
+              runSearch({ sort: e.target.value });
+            }}
+            className="min-h-[42px] rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium"
+          >
+            <option value="relevance">Sort: Relevance</option>
+            <option value="fee_asc">Fee: Low to High</option>
+            <option value="fee_desc">Fee: High to Low</option>
+            <option value="experience">Most Experienced</option>
+            <option value="rating">Highest Rated</option>
+            <option value="availability">Earliest Slot</option>
+            <option value="distance">Nearest Distance</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Results Header + Map Toggle */}
+      <div className="flex items-center justify-between">
+        <p className="text-sm font-semibold text-slate-700 inline-flex items-center gap-1.5">
+          <Filter className="h-4 w-4 text-emerald-700" />
+          {items.length} {locale === 'hi' ? 'सत्यापित डॉक्टर मिले' : 'verified doctors found'}
+        </p>
+
+        <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1">
+          <button
+            type="button"
+            onClick={() => setViewMode('list')}
+            className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold ${
+              viewMode === 'list' ? 'bg-emerald-600 text-white' : 'text-slate-700'
+            }`}
+          >
+            <List className="h-3.5 w-3.5" />
+            List
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('map')}
+            className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold ${
+              viewMode === 'map' ? 'bg-emerald-600 text-white' : 'text-slate-700'
+            }`}
+          >
+            <MapIcon className="h-3.5 w-3.5" />
+            Map
+          </button>
+        </div>
+      </div>
+
+      {viewMode === 'map' && <LeafletMap pins={mapPins} heightClass="h-96" />}
+
+      {loading ? (
+        <div className="space-y-4">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="h-44 animate-pulse rounded-2xl bg-slate-200" />
+          ))}
+        </div>
+      ) : items.length === 0 ? (
+        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center space-y-2">
+          <p className="font-semibold text-slate-900">No doctors matched your filters.</p>
+          <button
+            type="button"
+            onClick={() => {
+              setQ('');
+              setSpecialty('');
+              setArea('');
+              setMaxFee('');
+              setMinExperience('');
+              setGender('');
+              setAvailability('');
+              runSearch({
+                q: '',
+                specialty: '',
+                area: '',
+                maxFee: '',
+                minExperience: '',
+                gender: '',
+                availability: '',
+              });
+            }}
+            className="text-sm font-semibold text-emerald-700 hover:underline"
+          >
+            Clear all filters
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {items.map((doc) => (
+            <DoctorCard key={doc.doctorClinicId} doctor={doc} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
