@@ -15,7 +15,7 @@ import {
   StaffLoginDto,
   UserRole,
   VerifyOtpDto,
-} from '@adf/shared';
+} from '../../shared';
 import * as argon2 from 'argon2';
 import { and, eq, gt, isNull } from 'drizzle-orm';
 import { authenticator } from 'otplib';

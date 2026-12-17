@@ -31,7 +31,7 @@ import {
   upsertSpecialtySchema,
   upsertSymptomSchema,
   verifyDoctorSchema,
-} from '@adf/shared';
+} from '../../shared';
 import * as argon2 from 'argon2';
 import { parse } from 'csv-parse/sync';
 import { desc, eq, sql } from 'drizzle-orm';

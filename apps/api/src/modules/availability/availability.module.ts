@@ -6,7 +6,7 @@ import {
   GeneratedSlot,
   generateSlotsForDay,
   toIstDateString,
-} from '@adf/shared';
+} from '../../shared';
 import { and, eq, gte, inArray, lte } from 'drizzle-orm';
 import { Public } from '../../common/decorators';
 import { DbService } from '../../db/db.service';

@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Injectable, Module, Param, Post, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { CURRENT_PRIVACY_VERSION, recordConsentSchema } from '@adf/shared';
+import { CURRENT_PRIVACY_VERSION, recordConsentSchema } from '../../shared';
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import { Request } from 'express';
 import { z } from 'zod';

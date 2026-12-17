@@ -25,7 +25,7 @@ import {
   updateClinicSchema,
   WalkInBookingDto,
   walkInBookingSchema,
-} from '@adf/shared';
+} from '../../shared';
 import * as argon2 from 'argon2';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { Request } from 'express';

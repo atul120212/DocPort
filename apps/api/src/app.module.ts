@@ -25,6 +25,21 @@ import { SearchModule } from './modules/search/search.module';
 import { UsersModule } from './modules/users/users.module';
 import { ProvidersModule } from './providers/providers.module';
 
+@ApiTags('Root')
+@Controller()
+export class RootController {
+  @Public()
+  @Get()
+  root() {
+    return {
+      service: 'Aligarh Doctor Finder API',
+      version: 'v1',
+      health: '/api/v1/health',
+      docs: '/api/docs',
+    };
+  }
+}
+
 @ApiTags('Health')
 @Controller('health')
 export class HealthController {
@@ -66,7 +81,7 @@ export class HealthController {
     ClinicPanelModule,
     AdminModule,
   ],
-  controllers: [HealthController],
+  controllers: [RootController, HealthController],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },

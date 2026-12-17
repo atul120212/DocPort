@@ -2,7 +2,7 @@ import '../db/load-env';
 import * as argon2 from 'argon2';
 import { Pool } from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { addMinutes, buildPolicySnapshot, istDateTimeToUtc, toIstDateString } from '@adf/shared';
+import { addMinutes, buildPolicySnapshot, istDateTimeToUtc, toIstDateString } from '../shared';
 import { buildPgPoolConfig } from '../db/pg-ssl';
 import * as schema from '../db/schema';
 

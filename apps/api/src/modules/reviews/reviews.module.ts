@@ -12,7 +12,7 @@ import {
   Req,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { CreateReviewDto, createReviewSchema, ReplyReviewDto, replyReviewSchema } from '@adf/shared';
+import { CreateReviewDto, createReviewSchema, ReplyReviewDto, replyReviewSchema } from '../../shared';
 import { eq, sql } from 'drizzle-orm';
 import { Request } from 'express';
 import { AuthUser, CurrentUser, Roles } from '../../common/decorators';

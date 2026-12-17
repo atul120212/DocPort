@@ -7,7 +7,7 @@ import {
   SearchDoctorsQueryDto,
   searchDoctorsQuerySchema,
   toIstDateString,
-} from '@adf/shared';
+} from '../../shared';
 import { sql } from 'drizzle-orm';
 import { Public } from '../../common/decorators';
 import { DbService } from '../../db/db.service';

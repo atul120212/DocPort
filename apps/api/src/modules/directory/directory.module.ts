@@ -1,6 +1,6 @@
 import { Controller, Get, Injectable, Module, NotFoundException, Param } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { ALIGARH_HELPLINES, MEDICAL_DISCLAIMER } from '@adf/shared';
+import { ALIGARH_HELPLINES, MEDICAL_DISCLAIMER } from '../../shared';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { Public } from '../../common/decorators';
 import { DbService } from '../../db/db.service';

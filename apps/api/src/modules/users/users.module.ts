@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Injectable, Module, Post, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { CreatePatientProfileDto, createPatientProfileSchema } from '@adf/shared';
+import { CreatePatientProfileDto, createPatientProfileSchema } from '../../shared';
 import { and, desc, eq } from 'drizzle-orm';
 import { Request } from 'express';
 import { AuthUser, CurrentUser } from '../../common/decorators';

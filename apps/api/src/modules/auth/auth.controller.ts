@@ -6,7 +6,7 @@ import {
   staffLoginSchema,
   verifyOtpSchema,
   verifyTotpSetupSchema,
-} from '@adf/shared';
+} from '../../shared';
 import { Request } from 'express';
 import { z } from 'zod';
 import { AuthUser, CurrentUser, Public, RateLimit, RequireTurnstile } from '../../common/decorators';

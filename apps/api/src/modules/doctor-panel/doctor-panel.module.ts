@@ -29,7 +29,7 @@ import {
   UpdateDoctorProfileDto,
   updateDoctorProfileSchema,
   updateDoctorClinicSettingsSchema,
-} from '@adf/shared';
+} from '../../shared';
 import * as argon2 from 'argon2';
 import { and, desc, eq, gte, inArray, lte } from 'drizzle-orm';
 import { Request } from 'express';

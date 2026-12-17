@@ -36,7 +36,7 @@ import {
   toIstDateString,
   UpdateAppointmentStatusDto,
   updateAppointmentStatusSchema,
-} from '@adf/shared';
+} from '../../shared';
 import { and, desc, eq } from 'drizzle-orm';
 import { Request } from 'express';
 import { randomTokenHex, sha256Hex } from '../../common/crypto.util';
