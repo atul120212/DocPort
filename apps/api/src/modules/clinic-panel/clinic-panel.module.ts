@@ -1,3 +1,4 @@
+import { MessagingModule, MessagingService } from '../messaging/messaging.module';
 import {
   Body,
   ConflictException,
@@ -50,6 +51,7 @@ export class ClinicPanelService {
     private readonly dbService: DbService,
     private readonly availability: AvailabilityService,
     private readonly audit: AuditService,
+    private readonly messaging: MessagingService,
   ) {}
 
   async getOverview(user: AuthUser) {
@@ -286,6 +288,7 @@ export class ClinicPanelService {
       throw err;
     }
 
+    await this.messaging.sendConfirmation(appt.id);
     await this.availability.invalidateSlotCache(
       dto.doctorClinicId,
       toIstDateString(slotStartUtc),
@@ -357,7 +360,7 @@ export class ClinicPanelController {
 }
 
 @Module({
-  imports: [AvailabilityModule],
+  imports: [AvailabilityModule, MessagingModule],
   controllers: [ClinicPanelController],
   providers: [ClinicPanelService],
 })

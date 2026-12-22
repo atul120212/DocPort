@@ -1,9 +1,19 @@
+import { publicAuthConfig } from './providers/supabase';
+import { smsSettings } from './providers/sms';
+
 export function validateProduction(env: NodeJS.ProcessEnv) {
   if (env.NODE_ENV !== 'production' && !env.VERCEL) return;
   const invalid = new Set<string>();
-  const phoneEmail = env.OTP_PROVIDER === 'phone_email';
+  const mobile = env.OTP_PROVIDER || 'disabled';
+  const supabase = Boolean(env.SUPABASE_URL || env.SUPABASE_PUBLISHABLE_KEY || mobile === 'disabled');
+  if (supabase && !publicAuthConfig(env)) invalid.add('SUPABASE_URL or SUPABASE_PUBLISHABLE_KEY');
+  if (supabase && env.EMAIL_PROVIDER !== 'resend') invalid.add('EMAIL_PROVIDER');
+  if (supabase || env.EMAIL_PROVIDER === 'resend') {
+    if (!/^re_[\w-]+$/.test(env.RESEND_API_KEY || '')) invalid.add('RESEND_API_KEY');
+    if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(env.EMAIL_FROM || '')) invalid.add('EMAIL_FROM');
+  }
   for (const key of ['DATABASE_URL', 'REDIS_URL', 'TURNSTILE_SECRET_KEY',
-    ...(phoneEmail ? [] : ['MSG91_AUTH_KEY', 'MSG91_TEMPLATE_ID']),
+    ...smsSettings(env, invalid),
     'JWT_ACCESS_SECRET', 'DATA_ENCRYPTION_KEY', 'CORS_ORIGINS']) {
     if (!env[key]?.trim() || /change-me|your[-_]|dev_password/i.test(env[key]!)) invalid.add(key);
   }
@@ -11,10 +21,7 @@ export function validateProduction(env: NodeJS.ProcessEnv) {
     if ((env[key]?.length ?? 0) < 32) invalid.add(key);
   }
   if (env.JWT_ACCESS_SECRET === env.DATA_ENCRYPTION_KEY) invalid.add('DATA_ENCRYPTION_KEY');
-  for (const [name, required] of Object.entries({
-    TURNSTILE_PROVIDER: 'cloudflare', OTP_PROVIDER: phoneEmail ? 'phone_email' : 'msg91',
-    SMS_PROVIDER: phoneEmail ? 'disabled' : 'msg91',
-  })) if (env[name] !== required) invalid.add(name);
+  if (env.TURNSTILE_PROVIDER !== 'cloudflare') invalid.add('TURNSTILE_PROVIDER');
   for (const name of ['DISABLE_REDIS', 'DISABLE_QUEUES', 'FIXED_MOCK_OTP']) {
     if (env[name] && env[name] !== 'false') invalid.add(name);
   }

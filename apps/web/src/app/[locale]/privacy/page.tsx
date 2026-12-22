@@ -19,8 +19,8 @@ export default async function PrivacyPage({
         </h1>
         <p className="text-sm text-slate-700 leading-relaxed">
           {isHi
-            ? 'अलीगढ़ डॉक्टर फाइंडर केवल अपॉइंटमेंट बुक करने और रिमाइंडर भेजने के लिए आपका नाम, मोबाइल नंबर और बुकिंग विवरण एकत्र करता है। हम कोई चिकित्सा सलाह नहीं देते और आपका डेटा किसी तीसरे पक्ष को नहीं बेचते।'
-            : 'Aligarh Doctor Finder collects the minimum personal data required (name, mobile number, and optional family member details) solely to schedule clinic appointments and send WhatsApp/SMS/email reminders.'}
+            ? 'हम आपका नाम, ईमेल या मोबाइल नंबर और बुकिंग विवरण साइन इन, अपॉइंटमेंट और पुष्टि के लिए उपयोग करते हैं। Google या ईमेल से साइन इन करने पर Supabase आपकी पहचान सत्यापित करता है। Resend ईमेल कोड और अपॉइंटमेंट की पुष्टि भेजता है। Cloudflare Turnstile स्वचालित अनुरोधों से बचाता है।'
+            : 'We use your name, email or mobile number and booking details to sign you in, schedule appointments and send confirmations. Supabase verifies Google and email sign-ins. Resend processes your email address to send sign-in codes and appointment times. Cloudflare Turnstile checks for automated requests.'}
         </p>
         <ul className="list-disc pl-5 text-sm text-slate-700 space-y-1.5">
           <li>Consent is versioned and recorded prior to appointment confirmation.</li>

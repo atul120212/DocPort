@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>Return to Aligarh Doctor Finder</title>
+</head>
+<body>
+  <p>Return to your booking window. If sign-in didn't complete, close this window and try again.</p>
+  <script>
+    const code = new URLSearchParams(location.search).get('code');
+    history.replaceState(null, '', location.pathname);
+    if (window.opener) {
+      window.opener.postMessage({ type: 'docport-google', code }, location.origin);
+      window.close();
+    }
+  </script>
+</body>
+</html>

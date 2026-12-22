@@ -37,13 +37,13 @@
   },
   "booking": {
     "step1": "1. Select Time Slot",
-    "step2": "2. Verify Mobile & Patient",
+    "step2": "2. Sign in & patient details",
     "step3": "3. Confirmed",
     "holdBanner": "Slot reserved for {time} — complete verification to confirm.",
     "sendOtp": "Send OTP",
     "verifyOtp": "Verify & Continue",
     "confirmBooking": "Confirm Appointment",
-    "consentText": "I consent to Aligarh Doctor Finder processing my name, mobile number, and booking details to schedule this clinic visit under the DPDP Act 2023.",
+    "consentText": "I consent to Aligarh Doctor Finder using my name, email or mobile number, and booking details to schedule and confirm this clinic visit under the DPDP Act 2023.",
     "downloadIcs": "Add to Calendar (.ics)",
     "manageBooking": "Manage Booking"
   },

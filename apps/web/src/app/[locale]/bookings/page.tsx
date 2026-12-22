@@ -2,19 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import { formatIstDisplay } from '@adf/shared';
-import { useVerification } from '@/components/Verification';
-import { PhoneEmail, phoneEmailClient } from '@/components/PhoneEmail';
+import { PatientSignIn } from '@/components/PatientSignIn';
+import { savedPatientToken } from '@/lib/patient-auth';
 import { apiFetch, isPreview } from '@/lib/api';
 import { Calendar, Download, Shield, Star, Trash2, Users } from 'lucide-react';
 
 export default function PatientBookingsPage() {
   const [token, setToken] = useState('');
-  const verification = useVerification();
-  const [phone, setPhone] = useState('');
-  const [otp, setOtp] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
-  const [devOtp, setDevOtp] = useState('');
-
   const [appointments, setAppointments] = useState<any[]>([]);
   const [profiles, setProfiles] = useState<any[]>([]);
   const [newMemberName, setNewMemberName] = useState('');
@@ -31,42 +25,31 @@ export default function PatientBookingsPage() {
         apiFetch<any[]>('/me/appointments', { token: authToken }),
         apiFetch<any[]>('/me/profiles', { token: authToken }),
       ]);
+      if (localStorage.getItem('adf_patient_token') !== authToken) return;
       setAppointments(appts);
       setProfiles(profs);
     } catch (err: any) {
+      if (localStorage.getItem('adf_patient_token') !== authToken) return;
+      if (err.status === 401) {
+        localStorage.removeItem('adf_patient_token');
+        setToken('');
+        setAppointments([]);
+        setProfiles([]);
+        setMessage('Your session expired. Please sign in again.');
+        return;
+      }
       setMessage(err.message || 'Could not load bookings');
     }
   };
 
   useEffect(() => {
     if (isPreview) return;
-    const saved = localStorage.getItem('adf_patient_token');
+    const saved = savedPatientToken();
     if (saved) {
       setToken(saved);
       loadAccount(saved);
     }
   }, []);
-
-  const requestOtp = async () => {
-    setMessage('');
-    const res = await apiFetch<{ devOtpPreview?: string }>('/auth/otp/request', {
-      method: 'POST',
-      body: JSON.stringify({ phone, turnstileToken: verification.token, purpose: 'login' }),
-    });
-    setOtpSent(true);
-    if (process.env.NODE_ENV === 'development' && res.devOtpPreview) setDevOtp(res.devOtpPreview);
-  };
-
-  const verifyOtp = async () => {
-    setMessage('');
-    const res = await apiFetch<{ accessToken: string }>('/auth/otp/verify', {
-      method: 'POST',
-      body: JSON.stringify({ phone, otp }),
-    });
-    setToken(res.accessToken);
-    localStorage.setItem('adf_patient_token', res.accessToken);
-    loadAccount(res.accessToken);
-  };
 
   const handleCancel = async (id: string) => {
     try {
@@ -137,52 +120,12 @@ export default function PatientBookingsPage() {
       <div className="mx-auto max-w-md px-4 py-12">
         <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4 shadow-sm">
           <h1 className="text-xl font-extrabold text-slate-900">Patient Login & My Bookings</h1>
-          <p className="text-sm text-slate-600">
-            Verify your mobile number via OTP to view, reschedule, cancel appointments, or manage DPDP privacy.
-          </p>
-          {message && <p className="text-xs text-rose-700">{message}</p>}
-          {phoneEmailClient ? <>
-            {verification.widget}
-            <PhoneEmail turnstileToken={verification.token} reset={verification.reset}
-              onVerified={(access) => { setToken(access); void loadAccount(access); }} />
-          </> : <>
-          <input
-            type="tel"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="10-digit mobile number"
-            className="min-h-[44px] w-full rounded-xl border border-slate-300 px-3 text-sm"
-          />
-          {verification.widget}
-          <button
-            type="button"
-            disabled={!verification.token}
-            onClick={() => requestOtp().catch(() => setMessage('Could not send OTP. Try again.')).finally(verification.reset)}
-            className="min-h-[44px] w-full rounded-xl bg-emerald-600 font-semibold text-white"
-          >
-            Send OTP
-          </button>
-
-          {otpSent && (
-            <div className="space-y-2 pt-2 border-t border-slate-100">
-              {devOtp && <p className="text-xs font-semibold text-emerald-700">Dev OTP: {devOtp}</p>}
-              <input
-                type="text"
-                value={otp}
-                onChange={(e) => setOtp(e.target.value)}
-                placeholder="6-digit OTP"
-                className="min-h-[44px] w-full rounded-xl border border-slate-300 px-3 text-sm"
-              />
-              <button
-                type="button"
-                onClick={() => verifyOtp().catch(() => setMessage('Could not verify OTP. Try again.'))}
-                className="min-h-[44px] w-full rounded-xl bg-slate-900 font-semibold text-white"
-              >
-                Verify OTP
-              </button>
-            </div>
-          )}
-          </>}
+          {message && <p role="alert" className="text-sm text-rose-700">{message}</p>}
+          <PatientSignIn onVerified={access => {
+            setMessage('');
+            setToken(access);
+            void loadAccount(access);
+          }} />
         </div>
       </div>
     );
@@ -197,6 +140,12 @@ export default function PatientBookingsPage() {
           onClick={() => {
             localStorage.removeItem('adf_patient_token');
             setToken('');
+            setAppointments([]);
+            setProfiles([]);
+            setReviewTarget(null);
+            setReviewComment('');
+            setNewMemberName('');
+            setMessage('');
           }}
           className="text-sm font-semibold text-slate-600 hover:text-slate-900"
         >

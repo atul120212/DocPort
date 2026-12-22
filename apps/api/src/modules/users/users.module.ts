@@ -5,7 +5,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import { Request } from 'express';
 import { AuthUser, CurrentUser } from '../../common/decorators';
 import { DbService } from '../../db/db.service';
-import { appointments, consents, patientProfiles, refreshTokens, reviews, users } from '../../db/schema';
+import { appointments, consents, patientAuth, patientProfiles, refreshTokens, reviews, users } from '../../db/schema';
 import { AuditService } from '../audit/audit.module';
 
 @Injectable()
@@ -101,6 +101,7 @@ export class UsersService {
 
   async deleteMyAccount(user: AuthUser, ip?: string) {
     await this.dbService.withSystemContext(async (tx) => {
+      await tx.delete(patientAuth).where(eq(patientAuth.userId, user.userId));
       await tx
         .update(users)
         .set({

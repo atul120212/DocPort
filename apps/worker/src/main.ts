@@ -18,10 +18,11 @@ import { Job, Worker } from 'bullmq';
 import Redis from 'ioredis';
 import { Pool } from 'pg';
 
+const whatsappDisabled = process.env.WHATSAPP_PROVIDER === 'disabled';
 if (process.env.NODE_ENV === 'production' && (!process.env.REDIS_URL || !process.env.DATABASE_URL ||
-    process.env.WHATSAPP_PROVIDER !== 'whatsapp_cloud' || !process.env.WHATSAPP_CLOUD_TOKEN ||
-    !process.env.WHATSAPP_PHONE_NUMBER_ID)) {
-  throw new Error('Configure PostgreSQL, Redis and WhatsApp Cloud before starting the production worker.');
+    (!whatsappDisabled && (process.env.WHATSAPP_PROVIDER !== 'whatsapp_cloud' ||
+      !process.env.WHATSAPP_CLOUD_TOKEN || !process.env.WHATSAPP_PHONE_NUMBER_ID)))) {
+  throw new Error('Configure PostgreSQL and Redis. Configure WhatsApp Cloud or explicitly disable WhatsApp.');
 }
 
 const redisUrl = process.env.REDIS_URL || 'redis://localhost:6379';
@@ -96,6 +97,7 @@ async function expireStaleHolds(targetAppointmentId?: string): Promise<number> {
 }
 
 async function processReminder(job: Job<{ appointmentId: string; kind: string }>) {
+  if (whatsappDisabled) return;
   const { appointmentId, kind } = job.data;
   await withSystemClient(async (client) => {
     const res = await client.query(
@@ -163,7 +165,9 @@ async function dispatch(notificationId: string) {
   let providerId: string | null = null;
   let status = 'FAILED';
   let error: string | null = 'UNSUPPORTED_NOTIFICATION';
-  if (process.env.WHATSAPP_PROVIDER !== 'whatsapp_cloud') {
+  if (whatsappDisabled) {
+    error = 'WHATSAPP_DISABLED';
+  } else if (process.env.WHATSAPP_PROVIDER !== 'whatsapp_cloud') {
     status = 'MOCK';
     error = null;
   } else if (row.channel === 'whatsapp' && Object.hasOwn(fields, row.template)) {

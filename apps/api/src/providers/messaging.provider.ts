@@ -19,7 +19,32 @@ export interface SmsProvider {
 }
 
 export interface EmailProvider {
-  sendEmail(params: { toEmail: string; subject: string; body: string }): Promise<SendMessageResult>;
+  sendEmail(params: { toEmail: string; subject: string; body: string; idempotencyKey?: string }): Promise<SendMessageResult>;
+}
+
+export class ResendEmailProvider implements EmailProvider {
+  async sendEmail(params: Parameters<EmailProvider['sendEmail']>[0]): Promise<SendMessageResult> {
+    const { RESEND_API_KEY, EMAIL_FROM } = process.env;
+    const failed = { delivered: false, providerMsgId: '' };
+    if (!RESEND_API_KEY || !EMAIL_FROM) return { ...failed, error: 'RESEND_NOT_CONFIGURED' };
+    try {
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(5000),
+        headers: {
+          Authorization: 'Bearer ' + RESEND_API_KEY,
+          'Content-Type': 'application/json',
+          ...(params.idempotencyKey ? { 'Idempotency-Key': params.idempotencyKey } : {}),
+        },
+        body: JSON.stringify({ from: EMAIL_FROM, to: [params.toEmail], subject: params.subject, text: params.body }),
+      });
+      if (!response.ok) return { ...failed, error: 'RESEND_HTTP_' + response.status };
+      const result = await response.json() as { id?: string };
+      if (typeof result.id === 'string' && result.id) return { delivered: true, providerMsgId: result.id };
+    } catch {
+      // Provider messages may contain recipient data. Keep only the failure category.
+    }
+    return { ...failed, error: 'RESEND_UNCONFIRMED' };
+  }
 }
 
 export interface PushProvider {

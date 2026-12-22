@@ -332,8 +332,9 @@ export class AppointmentsService {
     await this.availability.invalidateSlotCache(result.appointment.doctorClinicId, dateIst);
 
     if (result.appointment.status === 'CONFIRMED') {
+      await this.messaging.sendConfirmation(result.appointment.id);
       await this.queues.scheduleReminders(result.appointment.id, result.appointment.slotStartUtc);
-      if (result.patientUser?.phone) {
+      if (result.patientUser?.phone && process.env.WHATSAPP_PROVIDER !== 'disabled') {
         await this.messaging.queueAndSendNotification({
           userId: result.patientUser.id,
           recipient: result.patientUser.phone,
@@ -535,6 +536,7 @@ export class AppointmentsService {
     );
     await this.availability.invalidateSlotCache(newAppt.doctorClinicId, newDateIst);
     if (newAppt.status === 'CONFIRMED') {
+      await this.messaging.sendConfirmation(newAppt.id);
       await this.queues.scheduleReminders(newAppt.id, newAppt.slotStartUtc);
     }
 
@@ -589,6 +591,7 @@ export class AppointmentsService {
       await this.queues.cancelReminders(updated.id);
     }
     if (updated.status === 'CONFIRMED') {
+      await this.messaging.sendConfirmation(updated.id);
       await this.queues.scheduleReminders(updated.id, updated.slotStartUtc);
     }
     if (updated.status === 'COMPLETED') {

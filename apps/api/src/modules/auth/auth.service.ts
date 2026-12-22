@@ -19,12 +19,14 @@ import {
   VerifyOtpDto,
 } from '../../shared';
 import * as argon2 from 'argon2';
-import { and, eq, gt, isNull } from 'drizzle-orm';
+import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import { authenticator } from 'otplib';
 import { decryptText, encryptText, randomTokenHex, sha256Hex } from '../../common/crypto.util';
 import { AuthUser } from '../../common/decorators';
 import { DbService } from '../../db/db.service';
-import { blockedNumbers, memberships, patientProfiles, refreshTokens, users } from '../../db/schema';
+import { blockedNumbers, memberships, patientAuth, patientProfiles, refreshTokens, users } from '../../db/schema';
+import { verifiedSupabasePatient } from '../../providers/supabase';
+import { mobileMethod } from '../../providers/sms';
 import { SmsProvider } from '../../providers/messaging.provider';
 import { SMS_PROVIDER } from '../../providers/providers.module';
 import { RedisService } from '../../providers/redis.service';
@@ -44,8 +46,42 @@ export class AuthService {
     @Inject(SMS_PROVIDER) private readonly smsProvider: SmsProvider,
   ) {}
 
-  async requestOtp(dto: RequestOtpDto, ip?: string) {
+  async loginSupabase(token: string, ip?: string) {
+    const identity = await verifiedSupabasePatient(token);
+    const userId = await this.dbService.withSystemContext(async (tx) => {
+      // Serialize concurrent first sign-ins. A matching email never links a local account.
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${identity.id}))`);
+      const [linked] = await tx.select({ id: users.id, role: users.role, status: users.status })
+        .from(patientAuth).innerJoin(users, eq(users.id, patientAuth.userId))
+        .where(eq(patientAuth.subject, identity.id)).for('update');
+      if (linked && (linked.role !== 'PATIENT' || linked.status !== 'ACTIVE')) {
+        throw new ForbiddenException('PATIENT_ACCOUNT_UNAVAILABLE');
+      }
+      const [owner] = await tx.select({ id: users.id }).from(users)
+        .where(sql`lower(${users.email}) = ${identity.email}`).limit(1);
+      if (owner && owner.id !== linked?.id) throw new ForbiddenException('ACCOUNT_ALREADY_EXISTS');
+      const data = { email: identity.email, lastLogin: new Date() };
+      if (linked) {
+        await tx.update(users).set(data).where(eq(users.id, linked.id));
+        return linked.id;
+      }
+      const [created] = await tx.insert(users).values({ ...data, name: 'Patient', role: 'PATIENT' })
+        .returning({ id: users.id });
+      await tx.insert(patientAuth).values({ subject: identity.id, userId: created.id });
+      await tx.insert(patientProfiles).values({ userId: created.id, name: 'Patient', relation: 'self' });
+      return created.id;
+    });
+    await this.audit.log({ actorId: userId, action: 'PATIENT_SUPABASE_LOGIN', entity: 'user', entityId: userId, ip });
+    return this.issueTokens(userId, 'PATIENT' as UserRole, null, null);
+  }
+
+  private requireSms() {
     if (process.env.OTP_PROVIDER === 'phone_email') throw new ForbiddenException('USE_PHONE_EMAIL');
+    if (mobileMethod(process.env) !== 'sms') throw new ForbiddenException('SMS_DISABLED');
+  }
+
+  async requestOtp(dto: RequestOtpDto, ip?: string) {
+    this.requireSms();
     const phone = normalizeIndianPhone(dto.phone);
     await this.checkBlocked(phone);
     return this.sendOtp(phone, dto, ip);
@@ -104,7 +140,7 @@ export class AuthService {
     return {
       sent: true,
       expiresInSeconds: ttlSec,
-      ...(process.env.NODE_ENV !== 'production' && !process.env.VERCEL && process.env.OTP_PROVIDER !== 'msg91'
+      ...(process.env.NODE_ENV !== 'production' && !process.env.VERCEL && process.env.OTP_PROVIDER === 'mock'
         ? { devOtpPreview: code }
         : {}),
     };
@@ -145,7 +181,7 @@ export class AuthService {
   }
 
   async verifyOtp(dto: VerifyOtpDto, ip?: string) {
-    if (process.env.OTP_PROVIDER === 'phone_email') throw new ForbiddenException('USE_PHONE_EMAIL');
+    this.requireSms();
     const phone = normalizeIndianPhone(dto.phone);
     const expectedHash = sha256Hex(`${phone}:${dto.otp}`);
 

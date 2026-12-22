@@ -102,7 +102,7 @@ export const DEFAULT_POLICY = {
 
 export const MAX_SPONSORED_RESULTS = 2;
 export const MIN_RATING_REVIEW_COUNT = 3;
-export const CURRENT_PRIVACY_VERSION = '2026-01';
+export const CURRENT_PRIVACY_VERSION = '2026-02';
 
 export const MEDICAL_DISCLAIMER = {
   en: 'Aligarh Doctor Finder only helps you discover verified clinics and book appointments. We do not provide medical advice, diagnosis, or emergency care. In an emergency, call 108 or visit the nearest hospital immediately.',

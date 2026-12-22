@@ -24,7 +24,10 @@ Import the same repository as a second Vercel project. Root Directory is `apps/a
 | REDIS_URL | Managed rediss:// URL shared with the worker |
 | CORS_ORIGINS | Exact HTTPS web origins separated by commas, without paths, wildcards or trailing slashes |
 | JWT_ACCESS_SECRET, DATA_ENCRYPTION_KEY | Independent randomly generated secrets of at least 32 characters. Retain the encryption key for existing TOTP records |
-| OTP_PROVIDER, SMS_PROVIDER | Set to `phone_email` and `disabled` respectively for Phone.Email, or both to `msg91` for MSG91 |
+| SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY | Project origin `https://PROJECT_REF.supabase.co` and its public `sb_publishable_...` key. Never use the service role key |
+| EMAIL_PROVIDER, EMAIL_FROM, RESEND_API_KEY | `resend`, a plain sender address on a verified domain, and a sending-only key. Keep the key private |
+| OTP_PROVIDER, SMS_PROVIDER | Both `disabled` for email and Google alone. Use `phone_email` and `disabled` for optional Phone.Email, or both `msg91` for optional MSG91 |
+| WHATSAPP_PROVIDER | `disabled` if using email only. Match the worker setting |
 | MSG91_AUTH_KEY, MSG91_TEMPLATE_ID | Only needed for MSG91 |
 | TURNSTILE_PROVIDER, TURNSTILE_SECRET_KEY | cloudflare and the matching secret |
 | REQUIRE_ADMIN_2FA | true after enrollment |
@@ -32,7 +35,22 @@ Import the same repository as a second Vercel project. Root Directory is `apps/a
 
 Leave DISABLE_REDIS, DISABLE_QUEUES, FIXED_MOCK_OTP and SYNC_NOTIFICATIONS unset. Keep the migration connection off Vercel. Verify `GET /api/v1/health` returns HTTP 200 and both dependency flags are true. This check does not cover queue consumption, storage or provider delivery.
 
-### Phone.Email mobile verification
+### Supabase patient sign-in and Resend
+
+1. Back up the database. Apply pending migrations through `0003_patient_auth.sql` with the owner connection using `pnpm db:migrate`. Run `pnpm db:check` with the restricted runtime URL. Keep `adf` private. Use one Supabase Auth project per app database.
+2. In [Resend](https://resend.com/domains), verify your sending domain. Create separate sending keys for the API and Supabase SMTP. Configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) in Supabase Auth with your verified sender, host `smtp.resend.com`, port `465`, user `resend` and the SMTP sending key as password. Check sending limits before opening registration.
+3. Enable the email provider and email confirmation. Allow new users to register. Update both the **Magic Link** and **Confirm signup** templates to display the numeric [email OTP](https://supabase.com/docs/guides/auth/auth-email-passwordless), for example `<p>Your DocPort sign-in code is {{ .Token }}.</p>`. Use a 6 or 8 digit code. Enable [Cloudflare Turnstile](https://supabase.com/docs/guides/auth/auth-captcha) in Supabase with the secret matching the frontend site key. The OTP request uses one challenge. The API session exchange uses a fresh challenge.
+4. Enable [Google](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) in Supabase. In Google Cloud create a web OAuth client. Add your web origin and the exact authorized redirect URI shown by Supabase (`https://PROJECT_REF.supabase.co/auth/v1/callback`). Store the Google client ID and secret in Supabase. Under Supabase URL Configuration set the site URL to the web origin and allow the exact callback `https://YOUR_WEB_HOST/auth-callback.html`. Add a separate localhost callback for development if needed.
+5. Configure the API variables above and redeploy both projects. The web app reads public provider settings from `GET /api/v1/auth/options`. Supabase tokens stay in memory for the exchange. The API verifies the confirmed email with Supabase before issuing a DocPort patient session. Staff sign-in is separate. Existing mobile accounts remain separate too. Keep the original mobile provider enabled for patients who need their existing bookings.
+6. In staging test Google, first and repeat email sign-in, an invalid code, and confirming a held slot. Check the recipient inbox and Resend logs. Test doctor approval and rescheduling. A pending request sends no confirmation. Confirmations go only to a verified Supabase patient address and contain the time in IST. Phone-only accounts have no verified email.
+
+The API submits confirmations to Resend after the booking commits, with one idempotency key per appointment. Inspect FAILED or stuck SENDING rows before manual retries. A provider failure does not cancel the appointment. There is no automated email retry. Account deletion removes the local identity link. Handle Supabase Auth identity deletion and provider log retention separately in your privacy workflow.
+
+For isolated Playwright checks, set `E2E_PATIENT_AUTH=1` for both build and test. This uses the separate `.next-auth-test` output directory. Build the web app with `NEXT_PUBLIC_DIRECTORY_MODE=live`, `NEXT_PUBLIC_API_URL=http://localhost:3218/api/v1` and `NEXT_PUBLIC_TURNSTILE_SITE_KEY=testwidget`. Run `pnpm --filter @adf/web exec playwright test patient-auth.spec.ts`. Set `E2E_CHANNEL=chrome` to use installed Chrome. These tests intercept provider and booking requests. Do not deploy this test build.
+
+To add another SMS gateway, implement `SmsProvider` and register its factory and required settings in `apps/api/src/providers/sms.ts`. Set both mobile provider names to the registered key. The booking UI discovers the SMS option from the API.
+
+### Optional Phone.Email mobile verification
 
 1. Register your frontend origin at the [Phone.Email dashboard](https://admin.phone.email/). Select the [website phone verification plugin](https://www.phone.email/docs-sign-in-with-phone) with the single button and JSON URL callback. Copy its public client ID.
 2. In the Vercel web project set `NEXT_PUBLIC_PHONE_EMAIL_CLIENT_ID` as Config. In the API project edit the existing `OTP_PROVIDER=phone_email` and `SMS_PROVIDER=disabled` entries. Redeploy both projects together. Keep Turnstile enabled. To switch back to MSG91, clear the public client ID and configure the MSG91 settings above.
@@ -53,7 +71,7 @@ pnpm --filter @adf/worker build
 pnpm --filter @adf/worker start
 ```
 
-Set runtime NODE_ENV=production, DATABASE_URL, DB_SSL=true, REDIS_URL, WHATSAPP_PROVIDER=whatsapp_cloud, WHATSAPP_CLOUD_TOKEN, WHATSAPP_PHONE_NUMBER_ID and WHATSAPP_GRAPH_VERSION to a supported Graph API version. Use the same Supabase project and Redis namespace as the API. Give the worker its own adf_app session pooler URL (5432). The worker expects these positional template fields.
+Set runtime NODE_ENV=production, DATABASE_URL, DB_SSL=true and REDIS_URL. For email only, set WHATSAPP_PROVIDER=disabled. For WhatsApp reminders set WHATSAPP_PROVIDER=whatsapp_cloud, WHATSAPP_CLOUD_TOKEN, WHATSAPP_PHONE_NUMBER_ID and WHATSAPP_GRAPH_VERSION to a supported Graph API version. Use the same Supabase project and Redis namespace as the API. Give the worker its own adf_app session pooler URL (5432). The worker expects these positional template fields.
 
 | Template | Body values in order |
 | --- | --- |

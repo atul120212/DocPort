@@ -10,6 +10,17 @@ const config = {
 };
 
 describe('production settings', () => {
+  it('supports email and Google without mobile credentials and requires real email settings', () => {
+    const email = { ...config, OTP_PROVIDER: 'disabled', SMS_PROVIDER: 'disabled',
+      MSG91_AUTH_KEY: undefined, MSG91_TEMPLATE_ID: undefined, EMAIL_PROVIDER: 'resend',
+      SUPABASE_URL: 'https://sample.supabase.co', SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_example',
+      EMAIL_FROM: 'appointments@example.org', RESEND_API_KEY: 're_test' };
+    expect(() => validateProduction(email)).not.toThrow();
+    expect(() => validateProduction({ ...email, OTP_PROVIDER: 'phone_email' })).not.toThrow();
+    for (const key of ['RESEND_API_KEY', 'EMAIL_FROM', 'EMAIL_PROVIDER', 'SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY']) {
+      expect(() => validateProduction({ ...email, [key]: '' })).toThrow(key);
+    }
+  });
   it('supports Phone.Email without MSG91 and keeps mock SMS out of production', () => {
     const settings = { ...config, OTP_PROVIDER: 'phone_email', SMS_PROVIDER: 'disabled',
       MSG91_TEMPLATE_ID: undefined, MSG91_AUTH_KEY: undefined };

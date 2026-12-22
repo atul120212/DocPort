@@ -45,6 +45,7 @@ if (env.VERCEL && mode === 'live') {
 const withNextIntl = createNextIntlPlugin();
 
 const nextConfig: NextConfig = {
+  distDir: env.E2E_PATIENT_AUTH === '1' ? '.next-auth-test' : '.next',
   poweredByHeader: false,
   env: { NEXT_PUBLIC_DIRECTORY_MODE: mode },
   async headers() {

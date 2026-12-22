@@ -2,13 +2,13 @@ import { Global, Module } from '@nestjs/common';
 import { DbService } from '../db/db.service';
 import {
   MockEmailProvider,
-  MockSmsProvider,
   MockWhatsAppProvider,
-  Msg91SmsProvider,
+  ResendEmailProvider,
   StubPushProvider,
   WhatsAppCloudProvider,
 } from './messaging.provider';
 import { RedisService } from './redis.service';
+import { createSmsProvider } from './sms';
 import { S3StorageProvider } from './storage.provider';
 import { CloudflareTurnstileVerifier, MockTurnstileVerifier } from './turnstile.provider';
 
@@ -33,16 +33,11 @@ export const TURNSTILE_VERIFIER = 'TURNSTILE_VERIFIER';
     },
     {
       provide: SMS_PROVIDER,
-      useFactory: () => {
-        if (process.env.SMS_PROVIDER === 'disabled') {
-          return { sendSms: async () => ({ providerMsgId: '', delivered: false, error: 'SMS_DISABLED' }) };
-        }
-        return process.env.SMS_PROVIDER === 'msg91' ? new Msg91SmsProvider() : new MockSmsProvider();
-      },
+      useFactory: createSmsProvider,
     },
     {
       provide: EMAIL_PROVIDER,
-      useFactory: () => new MockEmailProvider(),
+      useFactory: () => process.env.EMAIL_PROVIDER === 'resend' ? new ResendEmailProvider() : new MockEmailProvider(),
     },
     {
       provide: PUSH_PROVIDER,

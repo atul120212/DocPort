@@ -29,8 +29,16 @@ BEGIN
     VALUES (booking,binding,profile,tstzrange(now(),now()+interval '15 minutes'),now(),now()+interval '15 minutes','CONFIRMED','{}');
 
   SET LOCAL ROLE adf_app;
+  PERFORM set_config('app.current_role','SYSTEM',true);
+  INSERT INTO patient_auth (subject,user_id) VALUES (gen_random_uuid(), patient);
+  IF NOT EXISTS (SELECT 1 FROM patient_auth WHERE user_id=patient) THEN
+    RAISE EXCEPTION 'Missing system access to patient identity';
+  END IF;
   PERFORM set_config('app.current_role','PATIENT',true);
   PERFORM set_config('app.current_user_id',patient::text,true);
+  IF EXISTS (SELECT 1 FROM patient_auth WHERE user_id=patient) THEN
+    RAISE EXCEPTION 'Patient identity mapping exposed';
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM appointments WHERE id=booking) THEN RAISE EXCEPTION 'Profile owner cannot see booking'; END IF;
   PERFORM set_config('app.current_user_id',other_user::text,true);
   IF EXISTS (SELECT 1 FROM appointments WHERE id=booking) THEN RAISE EXCEPTION 'Unrelated patient can see booking'; END IF;

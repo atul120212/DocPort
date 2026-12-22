@@ -26,6 +26,8 @@ async function check() {
             AND conname='appointments_no_overlap' AND contype='x') AS booking_exclusion,
           EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='adf' AND tablename='appointments'
             AND policyname='appointments_rls' AND qual LIKE '%owns_patient_profile%') AS migration_0002,
+          EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='adf' AND tablename='patient_auth'
+            AND policyname='patient_auth_system') AS migration_0003,
           NOT EXISTS (SELECT 1 FROM pg_roles
             WHERE rolname IN ('anon','authenticated') AND has_schema_privilege(oid,'adf','USAGE')) AS private_schema
         FROM pg_roles r WHERE rolname = current_user

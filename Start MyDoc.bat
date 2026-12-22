@@ -23,6 +23,7 @@ if errorlevel 1 (
 )
 if not exist "node_modules\next\dist\bin\next" goto install
 if not exist "node_modules\@nestjs\core\package.json" goto install
+if not exist "node_modules\@supabase\auth-js\package.json" goto install
 if not exist "node_modules\dotenv\package.json" goto install
 goto launch
 :install

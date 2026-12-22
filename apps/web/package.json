@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@adf/shared": "workspace:*",
+    "@supabase/auth-js": "^2.121.0",
     "clsx": "^2.1.1",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.475.0",

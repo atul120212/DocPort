@@ -7,7 +7,8 @@ import { buildAppointmentIcs, CURRENT_PRIVACY_VERSION, GeneratedSlot } from '@ad
 import { Link } from '@/i18n/routing';
 import { SlotPicker } from '@/components/SlotPicker';
 import { useVerification } from '@/components/Verification';
-import { PhoneEmail, phoneEmailClient } from '@/components/PhoneEmail';
+import { PatientSignIn } from '@/components/PatientSignIn';
+import { savedPatientToken } from '@/lib/patient-auth';
 import { apiFetch, isPreview } from '@/lib/api';
 import { CheckCircle2, Clock, Download, Navigation, ShieldCheck } from 'lucide-react';
 
@@ -33,10 +34,6 @@ export default function BookAppointmentPage({
   // Auth / OTP + Patient Details
   const [accessToken, setAccessToken] = useState('');
   const verification = useVerification();
-  const [phone, setPhone] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
-  const [otp, setOtp] = useState('');
-  const [devOtpHint, setDevOtpHint] = useState('');
   const [patientName, setPatientName] = useState('');
   const [relation, setRelation] = useState<'self' | 'spouse' | 'child' | 'parent' | 'other'>('self');
   const [gender, setGender] = useState<'male' | 'female' | 'other'>('male');
@@ -48,7 +45,7 @@ export default function BookAppointmentPage({
 
   useEffect(() => {
     if (isPreview) return;
-    const saved = localStorage.getItem('adf_patient_token');
+    const saved = savedPatientToken();
     if (saved) setAccessToken(saved);
     const controller = new AbortController();
     setDoctor(null);
@@ -131,45 +128,6 @@ export default function BookAppointmentPage({
     }
   }, [preselectedStart, selectedSlot]);
 
-  const handleSendOtp = async () => {
-    setError('');
-    setBusy(true);
-    try {
-      const res = await apiFetch<{ devOtpPreview?: string }>('/auth/otp/request', {
-        method: 'POST',
-        body: JSON.stringify({
-          phone,
-          turnstileToken: verification.token,
-          purpose: 'booking_verify',
-        }),
-      });
-      setOtpSent(true);
-      if (process.env.NODE_ENV === 'development' && res.devOtpPreview) setDevOtpHint(res.devOtpPreview);
-    } catch (err: any) {
-      setError(err.message || 'Failed to send OTP');
-    } finally {
-      verification.reset();
-      setBusy(false);
-    }
-  };
-
-  const handleVerifyOtp = async () => {
-    setError('');
-    setBusy(true);
-    try {
-      const res = await apiFetch<{ accessToken: string }>('/auth/otp/verify', {
-        method: 'POST',
-        body: JSON.stringify({ phone, otp, name: patientName || 'Patient' }),
-      });
-      setAccessToken(res.accessToken);
-      localStorage.setItem('adf_patient_token', res.accessToken);
-    } catch (err: any) {
-      setError(err.message || 'Invalid OTP');
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const handleConfirmBooking = async () => {
     if (!consentAccepted) {
       setError('Please accept DPDP consent to continue');
@@ -196,6 +154,12 @@ export default function BookAppointmentPage({
       setConfirmedAppt(res);
       setStep(3);
     } catch (err: any) {
+      if (err.status === 401) {
+        localStorage.removeItem('adf_patient_token');
+        setAccessToken('');
+        setError('Your session expired. Sign in again to confirm this slot.');
+        return;
+      }
       setError(err.message || 'Failed to confirm booking');
     } finally {
       setBusy(false);
@@ -295,58 +259,8 @@ export default function BookAppointmentPage({
 
           {!accessToken && (
             <div className="space-y-3 border-b border-slate-200 pb-4">
-              <h2 className="font-bold text-slate-900">Mobile Verification (OTP)</h2>
-              {verification.widget}
-              {phoneEmailClient ? (
-                <PhoneEmail turnstileToken={verification.token} reset={verification.reset}
-                  name={patientName.trim().length >= 2 ? patientName.trim() : undefined}
-                  onVerified={setAccessToken} />
-              ) : <>
-              <div className="flex gap-2">
-                <input
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="10-digit mobile (e.g. 9876543210)"
-                  className="min-h-[44px] flex-1 rounded-xl border border-slate-300 px-3 text-sm"
-                />
-                <button
-                  type="button"
-                  disabled={busy || !verification.token}
-                  onClick={handleSendOtp}
-                  className="min-h-[44px] rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white"
-                >
-                  {t('sendOtp')}
-                </button>
-              </div>
-
-              {otpSent && (
-                <div className="space-y-2">
-                  {devOtpHint && (
-                    <p className="text-xs font-semibold text-emerald-700">
-                      Dev OTP Preview: {devOtpHint}
-                    </p>
-                  )}
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={otp}
-                      onChange={(e) => setOtp(e.target.value)}
-                      placeholder="Enter 6-digit OTP"
-                      className="min-h-[44px] flex-1 rounded-xl border border-slate-300 px-3 text-sm"
-                    />
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={handleVerifyOtp}
-                      className="min-h-[44px] rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white"
-                    >
-                      {t('verifyOtp')}
-                    </button>
-                  </div>
-                </div>
-              )}
-              </>}
+              <h2 className="font-bold text-slate-900">Sign in to confirm your appointment</h2>
+              <PatientSignIn booking onVerified={setAccessToken} />
             </div>
           )}
 

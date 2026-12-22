@@ -11,11 +11,29 @@ import { Request } from 'express';
 import { z } from 'zod';
 import { AuthUser, CurrentUser, Public, RateLimit, RequireTurnstile } from '../../common/decorators';
 import { AuthService } from './auth.service';
+import { publicAuthConfig } from '../../providers/supabase';
+import { mobileMethod } from '../../providers/sms';
 
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
+
+  @Public()
+  @Get('options')
+  options() {
+    return { supabase: publicAuthConfig(process.env), mobile: mobileMethod(process.env) };
+  }
+
+  @Public()
+  @RequireTurnstile()
+  @RateLimit({ limit: 10, windowSeconds: 60, keyBy: 'ip' })
+  @Post('supabase')
+  @HttpCode(200)
+  supabase(@Body() body: unknown, @Req() req: Request) {
+    const { accessToken } = z.object({ accessToken: z.string().min(20).max(16384) }).parse(body);
+    return this.authService.loginSupabase(accessToken, req.ip);
+  }
 
   @Public()
   @RequireTurnstile()
