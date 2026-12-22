@@ -1,0 +1,20 @@
+import { describe, expect, it } from 'vitest';
+import { validateProduction } from '../production';
+
+const config = {
+  NODE_ENV: 'production', DATABASE_URL: 'postgresql://db.example.org/app',
+  REDIS_URL: 'rediss://redis.example.org', JWT_ACCESS_SECRET: 'a'.repeat(40),
+  DATA_ENCRYPTION_KEY: 'b'.repeat(40), TURNSTILE_PROVIDER: 'cloudflare',
+  TURNSTILE_SECRET_KEY: 'test', OTP_PROVIDER: 'msg91', SMS_PROVIDER: 'msg91',
+  MSG91_TEMPLATE_ID: 'test', MSG91_AUTH_KEY: 'test', CORS_ORIGINS: 'https://directory.example.org',
+};
+
+describe('production settings', () => {
+  it('accepts configured services', () => expect(() => validateProduction(config)).not.toThrow());
+  it.each([
+    ['JWT_ACCESS_SECRET', 'short'], ['TURNSTILE_PROVIDER', 'mock'], ['SMS_PROVIDER', 'mock'],
+    ['CORS_ORIGINS', 'https://*.example.org'], ['DISABLE_REDIS', 'true'], ['MSG91_AUTH_KEY', ''],
+  ])('rejects invalid %s', (key, value) => {
+    expect(() => validateProduction({ ...config, [key]: value })).toThrow(key);
+  });
+});

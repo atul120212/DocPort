@@ -26,10 +26,13 @@ export class QueuesService implements OnModuleDestroy {
         connection: {
           host: parsed.hostname,
           port: Number(parsed.port || 6379),
-          password: parsed.password || undefined,
+          username: decodeURIComponent(parsed.username) || undefined,
+          password: decodeURIComponent(parsed.password) || undefined,
+          db: Number(parsed.pathname.slice(1) || 0),
+          ...(parsed.protocol === 'rediss:' ? { tls: {} } : {}),
           maxRetriesPerRequest: 1,
           connectTimeout: 800,
-          enableOfflineQueue: false,
+          enableOfflineQueue: true,
           retryStrategy: (times: number) => (times > 1 ? null : 200),
         },
       });
@@ -43,13 +46,18 @@ export class QueuesService implements OnModuleDestroy {
 
   private async safeAdd(q: Queue | null, name: string, data: unknown, opts?: Record<string, unknown>) {
     if (!q) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       await Promise.race([
         q.add(name, data, opts),
-        new Promise((resolve) => setTimeout(resolve, 1000)),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error('Queue timeout')), 3000);
+        }),
       ]);
     } catch {
-      // Non-fatal if Redis is temporarily unreachable
+      console.error('Queue submission failed or timed out', { queue: q.name, name });
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -59,7 +67,7 @@ export class QueuesService implements OnModuleDestroy {
       q,
       'expire-hold',
       { appointmentId },
-      { jobId: `hold:${appointmentId}`, delay: Math.max(1000, delayMs), removeOnComplete: true },
+      { jobId: `hold-${appointmentId}`, delay: Math.max(1000, delayMs), removeOnComplete: true },
     );
   }
 
@@ -75,7 +83,7 @@ export class QueuesService implements OnModuleDestroy {
         q,
         'reminder-24h',
         { appointmentId, kind: 'reminder_24h' },
-        { jobId: `rem24h:${appointmentId}`, delay: delay24h, removeOnComplete: true },
+        { jobId: `rem24h-${appointmentId}`, delay: delay24h, removeOnComplete: true },
       );
     }
     if (delay2h > 0) {
@@ -83,7 +91,7 @@ export class QueuesService implements OnModuleDestroy {
         q,
         'reminder-2h',
         { appointmentId, kind: 'reminder_2h' },
-        { jobId: `rem2h:${appointmentId}`, delay: delay2h, removeOnComplete: true },
+        { jobId: `rem2h-${appointmentId}`, delay: delay2h, removeOnComplete: true },
       );
     }
   }
@@ -94,7 +102,7 @@ export class QueuesService implements OnModuleDestroy {
       if (!q) return;
       await Promise.race([
         (async () => {
-          for (const id of [`rem24h:${appointmentId}`, `rem2h:${appointmentId}`]) {
+          for (const id of [`rem24h-${appointmentId}`, `rem2h-${appointmentId}`]) {
             const job = await q.getJob(id);
             if (job) await job.remove();
           }
@@ -112,7 +120,7 @@ export class QueuesService implements OnModuleDestroy {
       q,
       'review-request',
       { appointmentId, kind: 'review_request' },
-      { jobId: `review:${appointmentId}`, delay: 60 * 60 * 1000, removeOnComplete: true },
+      { jobId: `review-${appointmentId}`, delay: 60 * 60 * 1000, removeOnComplete: true },
     );
   }
 

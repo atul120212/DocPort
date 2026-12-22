@@ -20,7 +20,7 @@ export class DbService implements OnModuleDestroy {
   constructor() {
     const connectionString =
       process.env.DATABASE_URL || 'postgresql://adf_app:adf_app_dev_password@localhost:5432/adf_db';
-    this.pool = new Pool(buildPgPoolConfig(connectionString, Number(process.env.DB_POOL_MAX || 8)));
+    this.pool = new Pool(buildPgPoolConfig(connectionString));
     this.db = drizzle(this.pool, { schema });
   }
 
@@ -35,10 +35,14 @@ export class DbService implements OnModuleDestroy {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
-      await client.query(`SET LOCAL search_path TO adf, public, extensions`);
-      await client.query(`SELECT set_config('app.current_role', $1, true)`, [ctx.role || 'PUBLIC']);
-      await client.query(`SELECT set_config('app.current_user_id', $1, true)`, [ctx.userId || '']);
-      await client.query(`SELECT set_config('app.current_org_id', $1, true)`, [ctx.orgId || '']);
+      // Keep tenant state within the transaction even when Supavisor reuses the connection.
+      await client.query(`
+        SELECT set_config('search_path', 'adf, extensions, public', true),
+               set_config('app.current_role', $1, true),
+               set_config('app.current_user_id', $2, true),
+               set_config('app.current_org_id', $3, true)`,
+        [ctx.role || 'PUBLIC', ctx.userId || '', ctx.orgId || ''],
+      );
 
       const txDb = drizzle(client, { schema });
       const result = await fn(txDb, client);

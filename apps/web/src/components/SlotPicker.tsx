@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { addMinutes, GeneratedSlot, generateSlotsForDay, toIstDateString } from '@adf/shared';
+import { addMinutes, GeneratedSlot, toIstDateString } from '@adf/shared';
 import { Calendar, Clock } from 'lucide-react';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, isPreview } from '@/lib/api';
 
 export function SlotPicker({
   doctorId,
@@ -21,46 +21,35 @@ export function SlotPicker({
   const [slots, setSlots] = useState<GeneratedSlot[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+
   useEffect(() => {
-    let active = true;
+    if (isPreview) return;
+    setFailed(false);
+    const controller = new AbortController();
     setLoading(true);
     apiFetch<{ slots: GeneratedSlot[] }>(
       `/doctors/${doctorId}/slots?date=${selectedDate}&doctorClinicId=${doctorClinicId}`,
+      { signal: controller.signal },
     )
       .then((res) => {
-        if (active) setSlots(res.slots);
+        if (!controller.signal.aborted) setSlots(res.slots);
       })
       .catch(() => {
-        if (!active) return;
-        const fallback = generateSlotsForDay({
-          dateIst: selectedDate,
-          rules: [
-            { weekday: 1, startTime: '09:30', endTime: '13:30' },
-            { weekday: 2, startTime: '09:30', endTime: '13:30' },
-            { weekday: 3, startTime: '09:30', endTime: '13:30' },
-            { weekday: 4, startTime: '09:30', endTime: '13:30' },
-            { weekday: 5, startTime: '09:30', endTime: '13:30' },
-            { weekday: 6, startTime: '09:30', endTime: '13:30' },
-            { weekday: 0, startTime: '10:00', endTime: '12:00' },
-          ],
-          exceptions: [],
-          slotMinutes: 15,
-          bufferMinutes: 5,
-          minNoticeMinutes: 30,
-          advanceDays: 14,
-          maxPerDay: 30,
-          occupied: [],
-          nowUtc: new Date(),
-        });
-        setSlots(fallback);
+        if (controller.signal.aborted) return;
+        setSlots([]);
+        setFailed(true);
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       });
     return () => {
-      active = false;
+      controller.abort();
     };
-  }, [doctorId, doctorClinicId, selectedDate]);
+  }, [doctorId, doctorClinicId, selectedDate, retry]);
+
+  if (isPreview) return <p>Live times are unavailable in preview.</p>;
 
   return (
     <div className="space-y-4">
@@ -88,6 +77,10 @@ export function SlotPicker({
             <div key={i} className="h-11 animate-pulse rounded-xl bg-slate-200" />
           ))}
         </div>
+      ) : failed ? (
+        <button type="button" onClick={() => setRetry(n => n + 1)} className="text-sm font-semibold text-emerald-700">
+          Couldn’t load appointment times. Try again
+        </button>
       ) : slots.length === 0 ? (
         <p className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
           No slots available on {selectedDate}. Try another date.

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useTransition } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/routing';
 import { LocateFixed, Search } from 'lucide-react';
@@ -10,16 +10,18 @@ export function HomeSearchBar({ areas }: { areas: AreaItem[] }) {
   const t = useTranslations('home');
   const locale = useLocale() as 'en' | 'hi';
   const router = useRouter();
-  const [q, setQ] = useState('');
-  const [area, setArea] = useState('');
+  const [pending, startTransition] = useTransition();
   const [locating, setLocating] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    const q = String(data.get('q') || '');
+    const area = String(data.get('area') || '');
     const qs = new URLSearchParams();
     if (q.trim()) qs.set('q', q.trim());
     if (area) qs.set('area', area);
-    router.push(`/search?${qs.toString()}`);
+    startTransition(() => router.push(`/search?${qs.toString()}`));
   };
 
   const handleNearMe = () => {
@@ -46,25 +48,23 @@ export function HomeSearchBar({ areas }: { areas: AreaItem[] }) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="rounded-2xl border border-slate-200 bg-white p-3 shadow-lg flex flex-col gap-2.5 sm:flex-row sm:items-center"
+      className="rounded-2xl border border-emerald-100 bg-white p-2.5 shadow-[0_8px_30px_#105e5814] flex flex-col gap-2.5 sm:grid sm:grid-cols-2 lg:flex lg:flex-row lg:items-center"
     >
-      <div className="flex flex-1 items-center gap-2 rounded-xl bg-slate-50 px-3 min-h-[48px]">
+      <div className="col-span-2 flex flex-1 items-center gap-2 rounded-xl bg-slate-50 px-3 focus-within:ring-2 focus-within:ring-emerald-600 min-h-[48px]">
         <Search className="h-5 w-5 shrink-0 text-slate-400" />
         <input
-          type="text"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
+          type="search"
+          name="q"
           placeholder={t('searchPlaceholder')}
           aria-label={t('searchPlaceholder')}
-          className="w-full bg-transparent text-sm sm:text-base text-slate-900 placeholder:text-slate-400 focus:outline-none"
+          className="w-full bg-transparent text-base text-slate-900 placeholder:text-slate-500 focus:outline-none"
         />
       </div>
 
       <select
-        value={area}
-        onChange={(e) => setArea(e.target.value)}
+        name="area"
         aria-label={t('allAreas')}
-        className="min-h-[48px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-800 focus:outline-none"
+        className="min-h-[48px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-800"
       >
         <option value="">{t('allAreas')}</option>
         {areas.map((a) => (
@@ -87,9 +87,10 @@ export function HomeSearchBar({ areas }: { areas: AreaItem[] }) {
 
         <button
           type="submit"
-          className="inline-flex min-h-[48px] flex-1 sm:flex-none items-center justify-center rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white hover:bg-emerald-700"
+          disabled={pending}
+          className="inline-flex min-h-[48px] flex-1 lg:flex-none items-center justify-center rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white hover:bg-emerald-700"
         >
-          {t('searchButton')}
+          {pending ? (locale === 'hi' ? 'खोज रहे हैं…' : 'Searching…') : t('searchButton')}
         </button>
       </div>
     </form>

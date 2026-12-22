@@ -7,8 +7,8 @@ import { Building2, CalendarPlus, Users } from 'lucide-react';
 
 export default function ClinicPortalPage() {
   const [token, setToken] = useState('');
-  const [email, setEmail] = useState('clinic1@aligarhdoctorfinder.in');
-  const [password, setPassword] = useState('Password@123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [overview, setOverview] = useState<any>(null);
   const [appointments, setAppointments] = useState<any[]>([]);
   const [message, setMessage] = useState('');
@@ -24,7 +24,7 @@ export default function ClinicPortalPage() {
   // Staff form
   const [staffName, setStaffName] = useState('');
   const [staffEmail, setStaffEmail] = useState('');
-  const [staffPassword, setStaffPassword] = useState('Password@123');
+  const [staffPassword, setStaffPassword] = useState('');
   const [staffRole, setStaffRole] = useState<'receptionist' | 'admin'>('receptionist');
 
   const loadPortal = async (authToken: string) => {
@@ -124,7 +124,6 @@ export default function ClinicPortalPage() {
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="min-h-[44px] w-full rounded-xl border px-3 text-sm" />
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="min-h-[44px] w-full rounded-xl border px-3 text-sm" />
           <button type="submit" className="min-h-[44px] w-full rounded-xl bg-emerald-600 font-bold text-white">Sign In</button>
-          <p className="text-xs text-slate-500">Demo: clinic1@aligarhdoctorfinder.in or desk1@aligarhdoctorfinder.in / Password@123</p>
         </form>
       </div>
     );

@@ -2,26 +2,19 @@
 
 CREATE SCHEMA IF NOT EXISTS adf;
 
--- Isolate all tables in `adf` schema so shared/hosted Postgres databases (like Supabase) never collide with `public`
-DO $$
-BEGIN
-  IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'extensions') THEN
-    GRANT USAGE ON SCHEMA extensions TO PUBLIC;
-  END IF;
-END
-$$;
+-- Keep app tables private; preserve the installed location of existing extensions.
+SET LOCAL search_path TO adf, extensions, public;
 
-SET LOCAL search_path TO adf, public, extensions;
-
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
-CREATE EXTENSION IF NOT EXISTS postgis;
-CREATE EXTENSION IF NOT EXISTS pg_trgm;
-CREATE EXTENSION IF NOT EXISTS btree_gist;
+CREATE SCHEMA IF NOT EXISTS extensions;
+CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
+CREATE EXTENSION IF NOT EXISTS postgis WITH SCHEMA extensions;
+CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA extensions;
+CREATE EXTENSION IF NOT EXISTS btree_gist WITH SCHEMA extensions;
 
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'adf_app') THEN
-    CREATE ROLE adf_app LOGIN PASSWORD 'adf_app_dev_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+    CREATE ROLE adf_app NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
   END IF;
 EXCEPTION
   WHEN insufficient_privilege THEN
@@ -446,7 +439,7 @@ CREATE INDEX IF NOT EXISTS idx_audit_logs_at ON audit_logs (at DESC);
 
 -- Auto-populate PostGIS geography point from lat/lng
 CREATE OR REPLACE FUNCTION sync_geo_point() RETURNS TRIGGER
-SET search_path = adf, public, extensions
+SET search_path = adf, extensions, public
 AS $$
 BEGIN
   NEW.geo := ST_SetSRID(ST_MakePoint(NEW.lng, NEW.lat), 4326)::geography;

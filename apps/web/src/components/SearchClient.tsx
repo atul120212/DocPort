@@ -1,12 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState, useTransition } from 'react';
 import { useLocale } from 'next-intl';
 import { useRouter } from '@/i18n/routing';
 import { DoctorCard } from './DoctorCard';
-import { LeafletMap } from './LeafletMap';
-import { apiFetch } from '@/lib/api';
-import { AreaItem, DoctorSearchCard, filterFallbackDoctors, SpecialtyItem } from '@/lib/fallback-catalog';
+import { DeferredMap } from './DeferredMap';
+import type { AreaItem, DoctorSearchCard, SpecialtyItem } from '@/lib/fallback-catalog';
 import { Filter, List, LocateFixed, Map as MapIcon, Search } from 'lucide-react';
 
 export function SearchClient({
@@ -14,13 +13,11 @@ export function SearchClient({
   specialties,
   areas,
   initialParams,
-  initialPreview,
 }: {
   initialItems: DoctorSearchCard[];
   specialties: SpecialtyItem[];
   areas: AreaItem[];
   initialParams: Record<string, string | undefined>;
-  initialPreview: boolean;
 }) {
   const locale = useLocale() as 'en' | 'hi';
   const router = useRouter();
@@ -37,12 +34,11 @@ export function SearchClient({
   const [lat, setLat] = useState(initialParams.lat || '');
   const [lng, setLng] = useState(initialParams.lng || '');
 
-  const [items, setItems] = useState<DoctorSearchCard[]>(initialItems);
-  const [loading, setLoading] = useState(false);
+  const [loading, startTransition] = useTransition();
   const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
-  const [isPreview, setIsPreview] = useState(initialPreview);
+  const items = initialItems;
 
-  const runSearch = async (overrides?: Partial<Record<string, string>>) => {
+  const runSearch = (overrides?: Partial<Record<string, string>>) => {
     const state = {
       q,
       specialty,
@@ -61,24 +57,10 @@ export function SearchClient({
     Object.entries(state).forEach(([k, v]) => {
       if (v) qs.set(k, v);
     });
-    router.replace(`/search?${qs.toString()}`);
-
-    setLoading(true);
-    try {
-      const res = await apiFetch<{ items: DoctorSearchCard[] }>(`/search?${qs.toString()}`);
-      setItems(res.items);
-      setIsPreview(false);
-    } catch {
-      setItems(filterFallbackDoctors(state));
-      setIsPreview(true);
-    } finally {
-      setLoading(false);
-    }
+    startTransition(() => {
+      router.replace(`/search?${qs.toString()}`, { scroll: false });
+    });
   };
-
-  useEffect(() => {
-    setItems(initialItems);
-  }, [initialItems]);
 
   const handleNearMe = () => {
     if (!navigator.geolocation) return;
@@ -92,7 +74,7 @@ export function SearchClient({
     });
   };
 
-  const mapPins = items.map((doc) => ({
+  const mapPins = viewMode === 'list' ? [] : items.map((doc) => ({
     id: doc.doctorClinicId,
     title: doc.name,
     subtitle: `${doc.clinic.name} · ₹${doc.fee}`,
@@ -102,29 +84,26 @@ export function SearchClient({
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 space-y-5">
-      {isPreview && (
-        <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-2 text-xs text-sky-900">
-          {locale === 'hi'
-            ? 'प्रीव्यू डेटा दिखाया जा रहा है (लाइव API के लिए NEXT_PUBLIC_API_URL सेट करें)।'
-            : 'Preview catalog active. Connect NEXT_PUBLIC_API_URL for live database search.'}
-        </div>
-      )}
+      <h1 className="text-2xl font-bold tracking-tight">{locale === 'hi' ? 'अलीगढ़ में डॉक्टर' : 'Doctors in Aligarh'}</h1>
+
 
       {/* Search Bar & Mode Toggle */}
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
-        <div className="flex flex-col gap-2.5 sm:flex-row">
-          <div className="flex flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 min-h-[44px]">
+        <div className="grid grid-cols-2 gap-2.5 md:flex">
+          <div className="col-span-2 flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 focus-within:ring-2 focus-within:ring-emerald-600 min-h-[44px]">
             <Search className="h-4 w-4 text-slate-400" />
             <input
-              type="text"
+              type="search"
+              aria-label={locale === 'hi' ? 'डॉक्टर खोजें' : 'Search doctors'}
+              onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) runSearch(); }}
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder={
                 locale === 'hi'
-                  ? 'डॉक्टर, डिग्री या लक्षण (बुखार, शुगर, दांत दर्द)...'
-                  : 'Doctor, degree, or symptom (fever, sugar, daant dard)...'
+                  ? 'डॉक्टर, डिग्री या लक्षण'
+                  : 'Doctor, degree or symptom'
               }
-              className="w-full bg-transparent text-sm focus:outline-none"
+              className="w-full bg-transparent min-w-0 text-base focus:outline-none"
             />
           </div>
 
@@ -154,7 +133,7 @@ export function SearchClient({
               setSpecialty(e.target.value);
               runSearch({ specialty: e.target.value });
             }}
-            className="min-h-[42px] rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium"
+            className="min-w-0 min-h-[42px] rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium"
           >
             <option value="">{locale === 'hi' ? 'सभी विशेषज्ञता' : 'All Specialties'}</option>
             {specialties.map((s) => (
@@ -170,7 +149,7 @@ export function SearchClient({
               setArea(e.target.value);
               runSearch({ area: e.target.value });
             }}
-            className="min-h-[42px] rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium"
+            className="min-w-0 min-h-[42px] rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium"
           >
             <option value="">{locale === 'hi' ? 'सभी क्षेत्र' : 'All Areas'}</option>
             {areas.map((a) => (
@@ -186,12 +165,12 @@ export function SearchClient({
               setMaxFee(e.target.value);
               runSearch({ maxFee: e.target.value });
             }}
-            className="min-h-[42px] rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium"
+            className="min-w-0 min-h-[42px] rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium"
           >
-            <option value="">Any Fee</option>
-            <option value="400">Up to ₹400</option>
-            <option value="600">Up to ₹600</option>
-            <option value="900">Up to ₹900</option>
+            <option value="">{locale === 'hi' ? 'सभी फीस' : 'Any Fee'}</option>
+            <option value="400">{locale === 'hi' ? '₹400 तक' : 'Up to ₹400'}</option>
+            <option value="600">{locale === 'hi' ? '₹600 तक' : 'Up to ₹600'}</option>
+            <option value="900">{locale === 'hi' ? '₹900 तक' : 'Up to ₹900'}</option>
           </select>
 
           <select
@@ -200,12 +179,12 @@ export function SearchClient({
               setMinExperience(e.target.value);
               runSearch({ minExperience: e.target.value });
             }}
-            className="min-h-[42px] rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium"
+            className="min-w-0 min-h-[42px] rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium"
           >
-            <option value="">Any Experience</option>
-            <option value="5">5+ years</option>
-            <option value="10">10+ years</option>
-            <option value="15">15+ years</option>
+            <option value="">{locale === 'hi' ? 'सभी अनुभव' : 'Any Experience'}</option>
+            <option value="5">{locale === 'hi' ? '5+ वर्ष' : '5+ years'}</option>
+            <option value="10">{locale === 'hi' ? '10+ वर्ष' : '10+ years'}</option>
+            <option value="15">{locale === 'hi' ? '15+ वर्ष' : '15+ years'}</option>
           </select>
 
           <select
@@ -214,11 +193,11 @@ export function SearchClient({
               setGender(e.target.value);
               runSearch({ gender: e.target.value });
             }}
-            className="min-h-[42px] rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium"
+            className="min-w-0 min-h-[42px] rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium"
           >
-            <option value="">Any Gender</option>
-            <option value="female">Female Doctor</option>
-            <option value="male">Male Doctor</option>
+            <option value="">{locale === 'hi' ? 'सभी लिंग' : 'Any Gender'}</option>
+            <option value="female">{locale === 'hi' ? 'महिला डॉक्टर' : 'Female Doctor'}</option>
+            <option value="male">{locale === 'hi' ? 'पुरुष डॉक्टर' : 'Male Doctor'}</option>
           </select>
 
           <select
@@ -227,11 +206,11 @@ export function SearchClient({
               setAvailability(e.target.value);
               runSearch({ availability: e.target.value });
             }}
-            className="min-h-[42px] rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium"
+            className="min-w-0 min-h-[42px] rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium"
           >
-            <option value="">Any Availability</option>
-            <option value="today">Available Today</option>
-            <option value="tomorrow">Today or Tomorrow</option>
+            <option value="">{locale === 'hi' ? 'उपलब्धता' : 'Any Availability'}</option>
+            <option value="today">{locale === 'hi' ? 'आज उपलब्ध' : 'Available Today'}</option>
+            <option value="tomorrow">{locale === 'hi' ? 'आज या कल' : 'Today or Tomorrow'}</option>
           </select>
 
           <select
@@ -240,24 +219,24 @@ export function SearchClient({
               setSort(e.target.value);
               runSearch({ sort: e.target.value });
             }}
-            className="min-h-[42px] rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium"
+            className="min-w-0 min-h-[42px] rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium"
           >
-            <option value="relevance">Sort: Relevance</option>
-            <option value="fee_asc">Fee: Low to High</option>
-            <option value="fee_desc">Fee: High to Low</option>
-            <option value="experience">Most Experienced</option>
-            <option value="rating">Highest Rated</option>
-            <option value="availability">Earliest Slot</option>
-            <option value="distance">Nearest Distance</option>
+            <option value="relevance">{locale === 'hi' ? 'प्रासंगिकता' : 'Sort: Relevance'}</option>
+            <option value="fee_asc">{locale === 'hi' ? 'कम फीस पहले' : 'Fee: Low to High'}</option>
+            <option value="fee_desc">{locale === 'hi' ? 'अधिक फीस पहले' : 'Fee: High to Low'}</option>
+            <option value="experience">{locale === 'hi' ? 'सबसे अनुभवी' : 'Most Experienced'}</option>
+            <option value="rating">{locale === 'hi' ? 'सर्वोत्तम रेटिंग' : 'Highest Rated'}</option>
+            <option value="availability">{locale === 'hi' ? 'सबसे जल्दी' : 'Earliest Slot'}</option>
+            <option value="distance">{locale === 'hi' ? 'सबसे पास' : 'Nearest Distance'}</option>
           </select>
         </div>
       </div>
 
       {/* Results Header + Map Toggle */}
       <div className="flex items-center justify-between">
-        <p className="text-sm font-semibold text-slate-700 inline-flex items-center gap-1.5">
+        <p role="status" className="text-sm font-semibold text-slate-700 inline-flex items-center gap-1.5">
           <Filter className="h-4 w-4 text-emerald-700" />
-          {items.length} {locale === 'hi' ? 'सत्यापित डॉक्टर मिले' : 'verified doctors found'}
+          {loading ? (locale === 'hi' ? 'खोज रहे हैं…' : 'Updating results…') : `${items.length} ${locale === 'hi' ? 'डॉक्टर मिले' : items.length === 1 ? 'doctor found' : 'doctors found'}`}
         </p>
 
         <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1">
@@ -269,7 +248,7 @@ export function SearchClient({
             }`}
           >
             <List className="h-3.5 w-3.5" />
-            List
+            {locale === 'hi' ? 'सूची' : 'List'}
           </button>
           <button
             type="button"
@@ -279,22 +258,16 @@ export function SearchClient({
             }`}
           >
             <MapIcon className="h-3.5 w-3.5" />
-            Map
+            {locale === 'hi' ? 'नक्शा' : 'Map'}
           </button>
         </div>
       </div>
 
-      {viewMode === 'map' && <LeafletMap pins={mapPins} heightClass="h-96" />}
+      {viewMode === 'map' && <DeferredMap pins={mapPins} heightClass="h-96" />}
 
-      {loading ? (
-        <div className="space-y-4">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="h-44 animate-pulse rounded-2xl bg-slate-200" />
-          ))}
-        </div>
-      ) : items.length === 0 ? (
+      {items.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center space-y-2">
-          <p className="font-semibold text-slate-900">No doctors matched your filters.</p>
+          <p className="font-semibold text-slate-900">{locale === 'hi' ? 'इन फ़िल्टर से कोई डॉक्टर नहीं मिला।' : 'No doctors matched your filters.'}</p>
           <button
             type="button"
             onClick={() => {
@@ -305,6 +278,10 @@ export function SearchClient({
               setMinExperience('');
               setGender('');
               setAvailability('');
+              setLanguage('');
+              setSort('relevance');
+              setLat('');
+              setLng('');
               runSearch({
                 q: '',
                 specialty: '',
@@ -313,15 +290,19 @@ export function SearchClient({
                 minExperience: '',
                 gender: '',
                 availability: '',
+                language: '',
+                sort: 'relevance',
+                lat: '',
+                lng: '',
               });
             }}
             className="text-sm font-semibold text-emerald-700 hover:underline"
           >
-            Clear all filters
+            {locale === 'hi' ? 'सभी फ़िल्टर हटाएँ' : 'Clear all filters'}
           </button>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div aria-busy={loading} className="space-y-4 aria-busy:opacity-60">
           {items.map((doc) => (
             <DoctorCard key={doc.doctorClinicId} doctor={doc} />
           ))}

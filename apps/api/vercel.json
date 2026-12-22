@@ -1,4 +1,4 @@
 {
-  "buildCommand": "cd ../.. && pnpm --filter @adf/api build",
-  "installCommand": "cd ../.. && pnpm install --no-frozen-lockfile"
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nestjs"
 }

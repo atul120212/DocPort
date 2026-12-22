@@ -30,18 +30,15 @@ export default async function LocaleLayout({
 
   return (
     <html lang={locale}>
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
-        />
-      </head>
       <body className="min-h-screen flex flex-col font-sans">
         <NextIntlClientProvider messages={messages}>
           <PwaRegister />
           <Navbar />
+          {process.env.NEXT_PUBLIC_DIRECTORY_MODE === 'preview' && (
+            <p className="bg-amber-50 p-2 text-center text-sm text-amber-950">
+              {locale === 'hi' ? 'नमूना सूची • लाइव बुकिंग उपलब्ध नहीं है।' : 'Sample directory · Live booking unavailable'}
+            </p>
+          )}
           <main className="flex-1">{children}</main>
           <Footer locale={locale as 'en' | 'hi'} />
         </NextIntlClientProvider>

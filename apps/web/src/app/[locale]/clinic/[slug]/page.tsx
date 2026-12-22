@@ -1,5 +1,6 @@
+import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
-import { LeafletMap } from '@/components/LeafletMap';
+import { ClinicMap } from '@/components/DeferredMap';
 import { Link } from '@/i18n/routing';
 import { fetchClinicProfile } from '@/lib/api';
 import { BadgeCheck, Calendar, MapPin, Navigation, Phone } from 'lucide-react';
@@ -12,7 +13,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const { data } = await fetchClinicProfile(slug);
+  const { data } = await fetchClinicProfile(slug).catch(handleProfileError);
   return {
     title: `${data.name || 'Clinic'} - Aligarh | Doctors & Timings`,
     description: `View doctors, consultation fees, facilities & directions for ${data.name || 'Clinic'} in Aligarh.`,
@@ -25,7 +26,7 @@ export default async function ClinicProfilePage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const { data } = await fetchClinicProfile(slug);
+  const { data } = await fetchClinicProfile(slug).catch(handleProfileError);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const clinic = data as any;
 
@@ -72,7 +73,7 @@ export default async function ClinicProfilePage({
           ))}
         </div>
 
-        <LeafletMap
+        <ClinicMap
           pins={[
             {
               id: clinic.id,
@@ -137,4 +138,9 @@ export default async function ClinicProfilePage({
       </section>
     </div>
   );
+}
+
+function handleProfileError(error: unknown): never {
+  if ((error as { status?: number })?.status === 404) notFound();
+  throw error;
 }

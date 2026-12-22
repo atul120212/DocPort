@@ -8,7 +8,10 @@ import {
   SpecialtyItem,
 } from './fallback-catalog';
 
+export const isPreview = process.env.NEXT_PUBLIC_DIRECTORY_MODE === 'preview';
+
 export function getApiBaseUrl(): string {
+  if (isPreview) return '';
   if (typeof window === 'undefined') {
     return (
       process.env.API_INTERNAL_URL ||
@@ -34,7 +37,7 @@ export async function apiFetch<T>(
     throw new Error('API_NOT_CONFIGURED');
   }
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
+    ...(options.body ? { 'Content-Type': 'application/json' } : {}),
     ...((options.headers as Record<string, string>) || {}),
   };
   if (options.token) {
@@ -42,18 +45,19 @@ export async function apiFetch<T>(
   }
   let resp: Response;
   try {
-    resp = await fetch(`${base}${path}`, {
+    resp = await fetch(`${base.replace(/\/$/, '')}${path}`, {
       ...options,
+      signal: options.signal ?? (!options.method ? AbortSignal.timeout(10000) : undefined),
       headers,
-      cache: options.cache || 'no-store',
+      cache: options.next?.revalidate ? undefined : (options.cache || 'no-store'),
     });
   } catch {
-    throw new Error(`Cannot reach API server (${base}). Make sure "pnpm dev:api" is running.`);
+    throw new Error('The service is unavailable. Please try again.');
   }
   if (!resp.ok) {
     const errBody = await resp.json().catch(() => ({}));
     const msg = errBody?.error?.message || errBody?.error?.code || `HTTP_${resp.status}`;
-    throw new Error(msg);
+    throw Object.assign(new Error(msg), { status: resp.status });
   }
   const contentType = resp.headers.get('content-type') || '';
   if (contentType.includes('text/calendar') || contentType.includes('text/plain')) {
@@ -64,18 +68,20 @@ export async function apiFetch<T>(
 
 export async function fetchSpecialties(): Promise<{ items: SpecialtyItem[]; isPreview: boolean }> {
   try {
-    const items = await apiFetch<SpecialtyItem[]>('/specialties');
+    const items = await apiFetch<SpecialtyItem[]>('/specialties', { next: { revalidate: 3600 } });
     return { items, isPreview: false };
-  } catch {
+  } catch (error) {
+    if (!isPreview) throw error;
     return { items: FALLBACK_SPECIALTIES, isPreview: true };
   }
 }
 
 export async function fetchAreas(): Promise<{ items: AreaItem[]; isPreview: boolean }> {
   try {
-    const items = await apiFetch<AreaItem[]>('/areas');
+    const items = await apiFetch<AreaItem[]>('/areas', { next: { revalidate: 3600 } });
     return { items, isPreview: false };
-  } catch {
+  } catch (error) {
+    if (!isPreview) throw error;
     return { items: FALLBACK_AREAS, isPreview: true };
   }
 }
@@ -90,7 +96,8 @@ export async function fetchSearchDoctors(
     }
     const res = await apiFetch<{ total: number; items: DoctorSearchCard[] }>(`/search?${qs.toString()}`);
     return { ...res, isPreview: false };
-  } catch {
+  } catch (error) {
+    if (!isPreview) throw error;
     const items = filterFallbackDoctors(params);
     return { total: items.length, items, isPreview: true };
   }
@@ -100,8 +107,10 @@ export async function fetchDoctorProfile(slug: string) {
   try {
     const doc = await apiFetch<Record<string, unknown>>(`/doctors/${slug}`);
     return { data: doc, isPreview: false };
-  } catch {
-    const match = getFallbackDoctors().find((d) => d.slug === slug) || getFallbackDoctors()[0];
+  } catch (error) {
+    if (!isPreview) throw error;
+    const match = getFallbackDoctors().find((d) => d.slug === slug);
+    if (!match) throw Object.assign(new Error('Doctor not found'), { status: 404 });
     return {
       isPreview: true,
       data: {
@@ -167,9 +176,11 @@ export async function fetchClinicProfile(slug: string) {
   try {
     const clinic = await apiFetch<Record<string, unknown>>(`/clinics/${slug}`);
     return { data: clinic, isPreview: false };
-  } catch {
+  } catch (error) {
+    if (!isPreview) throw error;
     const docs = getFallbackDoctors();
-    const match = docs.find((d) => d.clinic.slug === slug) || docs[0];
+    const match = docs.find((d) => d.clinic.slug === slug);
+    if (!match) throw Object.assign(new Error('Clinic not found'), { status: 404 });
     return {
       isPreview: true,
       data: {
@@ -205,7 +216,8 @@ export async function fetchSitemapData() {
       specialties: Array<{ slug: string }>;
       areas: Array<{ slug: string }>;
     }>('/sitemap-data');
-  } catch {
+  } catch (error) {
+    if (!isPreview) throw error;
     const docs = getFallbackDoctors();
     return {
       doctors: docs.map((d) => ({ slug: d.slug })),

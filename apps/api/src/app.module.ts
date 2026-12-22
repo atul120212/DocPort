@@ -1,4 +1,4 @@
-import { Controller, Get, Module } from '@nestjs/common';
+import { Controller, Get, Module, ServiceUnavailableException } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ApiTags } from '@nestjs/swagger';
 import { Public } from './common/decorators';
@@ -23,6 +23,7 @@ import { QueuesModule } from './modules/queues/queues.module';
 import { ReviewsModule } from './modules/reviews/reviews.module';
 import { SearchModule } from './modules/search/search.module';
 import { UsersModule } from './modules/users/users.module';
+import { RedisService } from './providers/redis.service';
 import { ProvidersModule } from './providers/providers.module';
 
 @ApiTags('Root')
@@ -43,21 +44,20 @@ export class RootController {
 @ApiTags('Health')
 @Controller('health')
 export class HealthController {
-  constructor(private readonly dbService: DbService) {}
+  constructor(private readonly dbService: DbService, private readonly redis: RedisService) {}
 
   @Public()
   @Get()
   async check() {
-    let dbOk = false;
-    try {
-      await this.dbService.pool.query('SELECT 1');
-      dbOk = true;
-    } catch {
-      dbOk = false;
-    }
+    const localOnly = process.env.MYDOC_LOCAL === '1' && process.env.DISABLE_QUEUES === 'true';
+    const [db, redis] = await Promise.all([
+      this.dbService.pool.query('SELECT 1 FROM adf.appointments LIMIT 0').then(() => true, () => false),
+      localOnly ? false : this.redis.client.ping().then(reply => reply === 'PONG', () => false),
+    ]);
+    if (!db || (!localOnly && !redis)) throw new ServiceUnavailableException('DEPENDENCIES_UNAVAILABLE');
     return {
-      status: dbOk ? 'ok' : 'degraded',
-      db: dbOk,
+      status: localOnly ? 'local-no-queues' : 'ok',
+      db, redis,
       timestampUtc: new Date().toISOString(),
     };
   }

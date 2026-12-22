@@ -3,6 +3,7 @@ import * as argon2 from 'argon2';
 import { Pool } from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { addMinutes, buildPolicySnapshot, istDateTimeToUtc, toIstDateString } from '../shared';
+import { isSupabaseHost } from '../shared/postgres';
 import { buildPgPoolConfig } from '../db/pg-ssl';
 import * as schema from '../db/schema';
 
@@ -108,13 +109,19 @@ const DOCTORS_DATA = [
 ];
 
 export async function runSeed(connectionString?: string): Promise<void> {
+  if (process.env.NODE_ENV === 'production' || process.env.VERCEL) {
+    throw new Error('Demo seeding is disabled in production.');
+  }
   const dbUrl =
     connectionString ||
     process.env.DATABASE_MIGRATION_URL ||
     process.env.DATABASE_URL ||
     'postgresql://postgres:postgres@localhost:5432/adf_db';
 
-  const pool = new Pool(buildPgPoolConfig(dbUrl, 5));
+  if (isSupabaseHost(new URL(dbUrl).hostname) && process.env.ALLOW_SUPABASE_DEMO_SEED !== 'true') {
+    throw new Error('Demo seed blocked. Use a disposable Supabase project and opt in explicitly.');
+  }
+  const pool = new Pool(buildPgPoolConfig(dbUrl, 'migration'));
   const db = drizzle(pool, { schema });
 
   try {

@@ -8,8 +8,8 @@ import { BadgeCheck, Calendar, Clock, Copy, FileUp, Printer, QrCode } from 'luci
 export default function DoctorPortalPage() {
   const [token, setToken] = useState('');
   const [mode, setMode] = useState<'login' | 'signup'>('login');
-  const [email, setEmail] = useState('doctor1@aligarhdoctorfinder.in');
-  const [password, setPassword] = useState('Password@123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
 
   // Signup fields
   const [sName, setSName] = useState('');
@@ -211,7 +211,6 @@ export default function DoctorPortalPage() {
               <button type="submit" className="min-h-[44px] w-full rounded-xl bg-emerald-600 font-bold text-white">
                 Sign In
               </button>
-              <p className="text-xs text-slate-500">Demo: doctor1@aligarhdoctorfinder.in / Password@123</p>
             </form>
           ) : (
             <form onSubmit={handleSignup} className="space-y-2.5">

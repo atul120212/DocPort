@@ -20,16 +20,16 @@ export function Footer({ locale }: { locale: 'en' | 'hi' }) {
             <p className="text-xs">Aligarh, Uttar Pradesh, India · All timings displayed in IST (Asia/Kolkata)</p>
           </div>
           <div className="flex flex-wrap gap-4 text-sm font-medium">
-            <Link href="/emergency" className="text-rose-700 hover:underline">
+            <Link prefetch={false} href="/emergency" className="text-rose-700 hover:underline">
               {locale === 'hi' ? 'आपातकालीन हेल्पलाइन' : 'Emergency Helplines'}
             </Link>
-            <Link href="/privacy" className="hover:text-emerald-700 hover:underline">
+            <Link prefetch={false} href="/privacy" className="hover:text-emerald-700 hover:underline">
               {locale === 'hi' ? 'गोपनीयता नीति (DPDP)' : 'Privacy Policy (DPDP)'}
             </Link>
-            <Link href="/terms" className="hover:text-emerald-700 hover:underline">
+            <Link prefetch={false} href="/terms" className="hover:text-emerald-700 hover:underline">
               {locale === 'hi' ? 'नियम व शर्तें' : 'Terms of Use'}
             </Link>
-            <Link href="/grievance" className="hover:text-emerald-700 hover:underline">
+            <Link prefetch={false} href="/grievance" className="hover:text-emerald-700 hover:underline">
               {locale === 'hi' ? 'शिकायत अधिकारी' : 'Grievance Contact'}
             </Link>
           </div>

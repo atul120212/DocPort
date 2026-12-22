@@ -187,7 +187,8 @@ export class AppointmentsService {
         .select()
         .from(appointments)
         .where(eq(appointments.id, appointmentId))
-        .limit(1);
+        .limit(1)
+        .for('update');
 
       if (!appt) throw new NotFoundException('APPOINTMENT_NOT_FOUND');
 
@@ -217,7 +218,7 @@ export class AppointmentsService {
           actorId: user.userId,
           note: 'Hold expired before confirmation',
         });
-        throw new ConflictException('HOLD_EXPIRED');
+        return null;
       }
 
       // Resolve patient profile
@@ -326,6 +327,7 @@ export class AppointmentsService {
       };
     });
 
+    if (!result) throw new ConflictException('HOLD_EXPIRED');
     const dateIst = toIstDateString(result.appointment.slotStartUtc);
     await this.availability.invalidateSlotCache(result.appointment.doctorClinicId, dateIst);
 
@@ -370,7 +372,8 @@ export class AppointmentsService {
         .select()
         .from(appointments)
         .where(eq(appointments.id, appointmentId))
-        .limit(1);
+        .limit(1)
+        .for('update');
       if (!appt) throw new NotFoundException('APPOINTMENT_NOT_FOUND');
 
       const policy = buildPolicySnapshot(appt.policySnapshot as Partial<PolicySnapshot>);
@@ -472,10 +475,12 @@ export class AppointmentsService {
           .limit(1);
         const newEndUtc = addMinutes(newStartUtc, dc.slotMinutes);
 
-        await tx
+        const [changed] = await tx
           .update(appointments)
           .set({ status: 'RESCHEDULED', updatedAt: new Date() })
-          .where(eq(appointments.id, oldAppt.id));
+          .where(and(eq(appointments.id, oldAppt.id), eq(appointments.status, oldAppt.status)))
+          .returning({ id: appointments.id });
+        if (!changed) throw new ConflictException('APPOINTMENT_STATUS_CHANGED');
 
         await tx.insert(appointmentEvents).values({
           appointmentId: oldAppt.id,
@@ -556,7 +561,8 @@ export class AppointmentsService {
         .select()
         .from(appointments)
         .where(eq(appointments.id, appointmentId))
-        .limit(1);
+        .limit(1)
+        .for('update');
       if (!appt) throw new NotFoundException('APPOINTMENT_NOT_FOUND');
 
       if (!canTransitionAppointmentStatus(appt.status as AppointmentStatus, dto.status)) {

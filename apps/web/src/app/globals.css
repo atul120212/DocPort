@@ -4,11 +4,11 @@
 
 @layer base {
   html {
-    scroll-behavior: smooth;
+    color-scheme: light;
     -webkit-tap-highlight-color: transparent;
   }
   body {
-    @apply bg-slate-50 text-slate-900 antialiased;
+    @apply bg-[#f8fafb] text-[#112e40] antialiased;
   }
 }
 
@@ -16,4 +16,12 @@
 .leaflet-container {
   z-index: 10;
   font-family: inherit;
+}
+
+@layer base {
+  :focus-visible { outline: 3px solid #00877b; outline-offset: 3px; }
+  html:lang(hi) { line-height: 1.65; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
 }

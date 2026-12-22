@@ -15,7 +15,7 @@ export interface WhatsAppProvider {
 }
 
 export interface SmsProvider {
-  sendSms(params: { toPhone: string; body: string }): Promise<SendMessageResult>;
+  sendSms(params: { toPhone: string; body: string; otp?: string }): Promise<SendMessageResult>;
 }
 
 export interface EmailProvider {
@@ -116,10 +116,26 @@ export class WhatsAppCloudProvider implements WhatsAppProvider {
 }
 
 export class Msg91SmsProvider implements SmsProvider {
-  async sendSms(params: { toPhone: string; body: string }): Promise<SendMessageResult> {
+  async sendSms(params: { toPhone: string; body: string; otp?: string }): Promise<SendMessageResult> {
     const authKey = process.env.MSG91_AUTH_KEY;
     if (!authKey) {
       return { providerMsgId: '', delivered: false, error: 'MSG91_NOT_CONFIGURED' };
+    }
+    if (params.otp) {
+      const template = process.env.MSG91_TEMPLATE_ID;
+      if (!template) return { providerMsgId: '', delivered: false, error: 'OTP_TEMPLATE_MISSING' };
+      const query = new URLSearchParams({
+        template_id: template, mobile: params.toPhone.replace('+', ''), otp: params.otp,
+      });
+      const response = await fetch(`https://control.msg91.com/api/v5/otp?${query}`, {
+        method: 'POST', headers: { authkey: authKey, 'Content-Type': 'application/json' },
+        body: '{}', signal: AbortSignal.timeout(8000),
+      });
+      const data = await response.json() as { type?: string; request_id?: string };
+      if (response.ok && data.type === 'success' && data.request_id) {
+        return { providerMsgId: data.request_id, delivered: true };
+      }
+      return { providerMsgId: '', delivered: false, error: 'OTP_SEND_FAILED' };
     }
     const resp = await fetch('https://control.msg91.com/api/v5/flow/', {
       method: 'POST',

@@ -26,6 +26,7 @@
     "test:unit": "pnpm --filter @adf/shared test && pnpm --filter @adf/api test",
     "test:integration": "pnpm --filter @adf/api test:integration",
     "test:e2e": "pnpm --filter @adf/web test:e2e",
+    "db:check": "pnpm --filter @adf/api db:check",
     "db:migrate": "pnpm --filter @adf/api db:migrate",
     "db:seed": "pnpm --filter @adf/api db:seed"
   }

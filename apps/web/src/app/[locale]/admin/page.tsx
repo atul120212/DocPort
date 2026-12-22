@@ -7,8 +7,8 @@ import { BarChart3, Check, MapPin, ShieldAlert, Upload, X } from 'lucide-react';
 
 export default function AdminConsolePage() {
   const [token, setToken] = useState('');
-  const [email, setEmail] = useState('admin@aligarhdoctorfinder.in');
-  const [password, setPassword] = useState('Password@123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [totpCode, setTotpCode] = useState('');
 
   const [tab, setTab] = useState<'verify' | 'clinics' | 'reviews' | 'analytics' | 'logs' | 'abuse'>('verify');
@@ -127,7 +127,6 @@ export default function AdminConsolePage() {
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="min-h-[44px] w-full rounded-xl border px-3 text-sm" />
           <input type="text" value={totpCode} onChange={(e) => setTotpCode(e.target.value)} placeholder="2FA TOTP Code (if enabled)" className="min-h-[44px] w-full rounded-xl border px-3 text-sm" />
           <button type="submit" className="min-h-[44px] w-full rounded-xl bg-slate-900 font-bold text-white">Sign In</button>
-          <p className="text-xs text-slate-500">Demo: admin@aligarhdoctorfinder.in / Password@123</p>
         </form>
       </div>
     );

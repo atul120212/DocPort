@@ -1,8 +1,6 @@
 import { SearchClient } from '@/components/SearchClient';
 import { fetchAreas, fetchSearchDoctors, fetchSpecialties } from '@/lib/api';
 
-export const dynamic = 'force-dynamic';
-
 export default async function SearchPage({
   searchParams,
 }: {
@@ -21,7 +19,6 @@ export default async function SearchPage({
       specialties={specialties}
       areas={areas}
       initialParams={sp}
-      initialPreview={searchRes.isPreview}
     />
   );
 }

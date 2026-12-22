@@ -2,6 +2,12 @@
 
 Production-grade doctor discovery and clinic appointment booking platform for Aligarh, India.
 
+## One-click Windows startup
+
+Double-click **Start MyDoc.bat** in this folder. Keep the console open while using [MyDoc](http://localhost:3000/en). Press Ctrl+C to stop it. Node.js 22+ is required. First startup can take several minutes while packages install and the backend compiles.
+
+The launcher uses your root `.env` and the configured database. Bookings and other edits in live mode affect that database. If Redis is unavailable, it runs the local hold-expiry worker without scheduled reminders. Startup does not run migrations or demo seeding. To browse sample data without contacting Supabase, run `"Start MyDoc.bat" --preview` in Command Prompt. With no database configuration, preview is automatic.
+
 ## Architecture
 - `packages/shared` (`@adf/shared`) — Zod schemas, TypeScript domain types, pure slot engine, policy engine, state machine, IST/UTC helpers, `.ics` generator.
 - `apps/api` (`@adf/api`) — NestJS REST API (`/api/v1`, Swagger `/api/docs`), Drizzle ORM + PostgreSQL 16 (PostGIS, `pg_trgm`, `btree_gist` exclusion constraint, Row-Level Security, append-only `audit_logs`), Redis caching & rate limiting, BullMQ queues, S3/MinIO signed URLs.
@@ -11,19 +17,13 @@ Production-grade doctor discovery and clinic appointment booking platform for Al
 
 ---
 
-## Deploying `apps/web` to Vercel Right Now
-1. Push this repository to GitHub.
-2. Import the repository in **Vercel**:
-   - **Root Directory:** `apps/web`
-   - **Framework Preset:** Next.js (auto-detected from `apps/web/vercel.json`)
-3. Set Environment Variables in Vercel (when your backend API is live):
-   - `NEXT_PUBLIC_API_URL=https://your-api-domain.com/api/v1`
-   - `API_INTERNAL_URL=https://your-api-domain.com/api/v1`
-   - `NEXT_PUBLIC_APP_URL=https://your-vercel-app.vercel.app`
-   - `NEXT_PUBLIC_TURNSTILE_SITE_KEY=<your-turnstile-site-key>`
-4. Note: Even before `NEXT_PUBLIC_API_URL` is connected, `apps/web` boots cleanly on Vercel in **Preview Catalog Mode** for public discovery, search, Leaflet maps, doctor/clinic profiles, SEO pages, Hindi/English switching, and emergency helplines.
+## Supabase database
 
----
+Use [Supabase setup](SUPABASE.md) for the private `adf` schema, pooled connections and migrations. Run `pnpm db:check` to inspect readiness without changing data.
+
+## Deployment
+
+Follow [the Vercel deployment guide](DEPLOYMENT.md) for separate Next.js and NestJS projects, the persistent worker, preview mode, environment settings and launch checks. Never seed a live database.
 
 ## Running Full Stack Locally (Docker Compose)
 1. Copy `.env.example` to `.env`.

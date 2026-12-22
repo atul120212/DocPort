@@ -1,16 +1,8 @@
 import type { PoolConfig } from 'pg';
+import { postgresConfig } from '../shared/postgres';
 
-export function buildPgPoolConfig(connectionString: string, max = 20): PoolConfig {
-  const isSupabaseOrSsl =
-    process.env.DB_SSL === 'true' ||
-    connectionString.includes('supabase.co') ||
-    connectionString.includes('supabase.com') ||
-    connectionString.includes('sslmode=require');
-
-  return {
-    connectionString,
-    max,
-    idleTimeoutMillis: 30000,
-    ...(isSupabaseOrSsl ? { ssl: { rejectUnauthorized: false } } : {}),
-  };
+export function buildPgPoolConfig(
+  connectionString: string, purpose: 'api' | 'migration' | 'check' = 'api',
+): PoolConfig {
+  return postgresConfig(connectionString, process.env, purpose);
 }

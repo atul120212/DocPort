@@ -6,7 +6,8 @@ import { useTranslations } from 'next-intl';
 import { buildAppointmentIcs, CURRENT_PRIVACY_VERSION, GeneratedSlot } from '@adf/shared';
 import { Link } from '@/i18n/routing';
 import { SlotPicker } from '@/components/SlotPicker';
-import { apiFetch } from '@/lib/api';
+import { useVerification } from '@/components/Verification';
+import { apiFetch, isPreview } from '@/lib/api';
 import { CheckCircle2, Clock, Download, Navigation, ShieldCheck } from 'lucide-react';
 
 export default function BookAppointmentPage({
@@ -16,7 +17,7 @@ export default function BookAppointmentPage({
 }) {
   const { doctorClinicId } = use(params);
   const sp = useSearchParams();
-  const slug = sp.get('slug') || 'dr-arvind-kumar-sharma-aligarh';
+  const slug = sp.get('slug') || '';
   const preselectedStart = sp.get('slotStartUtc') || '';
   const t = useTranslations('booking');
 
@@ -30,6 +31,7 @@ export default function BookAppointmentPage({
 
   // Auth / OTP + Patient Details
   const [accessToken, setAccessToken] = useState('');
+  const verification = useVerification();
   const [phone, setPhone] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [otp, setOtp] = useState('');
@@ -44,29 +46,24 @@ export default function BookAppointmentPage({
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    if (isPreview) return;
     const saved = localStorage.getItem('adf_patient_token');
     if (saved) setAccessToken(saved);
-    apiFetch<any>(`/doctors/${slug}`)
-      .then(setDoctor)
+    const controller = new AbortController();
+    setDoctor(null);
+    if (!slug) { setError('Choose a doctor from the directory first.'); return; }
+    apiFetch<any>(`/doctors/${encodeURIComponent(slug)}`, { signal: controller.signal })
+      .then(data => {
+        if (!data.clinics?.some((c: any) => c.doctorClinicId === doctorClinicId)) {
+          setError('This clinic is unavailable for the selected doctor.');
+          return;
+        }
+        setDoctor(data);
+      })
       .catch(() => {
-        setDoctor({
-          id: '11111111-1111-4111-8111-111111111101',
-          name: 'Dr. Arvind Kumar Sharma',
-          slug,
-          clinics: [
-            {
-              doctorClinicId,
-              fee: 400,
-              clinic: {
-                name: 'Ramghat Multispeciality Clinic',
-                address: 'Ramghat Road, Aligarh',
-                lat: 27.8931,
-                lng: 78.0968,
-              },
-            },
-          ],
-        });
+        if (!controller.signal.aborted) setError('Could not load this doctor. Please try again.');
       });
+    return () => controller.abort();
   }, [slug, doctorClinicId]);
 
   useEffect(() => {
@@ -79,12 +76,12 @@ export default function BookAppointmentPage({
   }, [holdExpiresAt]);
 
   const binding =
-    doctor?.clinics?.find((c: any) => c.doctorClinicId === doctorClinicId) || doctor?.clinics?.[0];
+    doctor?.clinics?.find((c: any) => c.doctorClinicId === doctorClinicId);
   const effectiveDcId = binding?.doctorClinicId || doctorClinicId;
 
   const handleHoldSlot = async (slotToHold?: GeneratedSlot) => {
     const target = slotToHold || selectedSlot;
-    if (!target) return;
+    if (!target || !binding || !verification.token) return;
     setError('');
     setBusy(true);
     try {
@@ -95,11 +92,11 @@ export default function BookAppointmentPage({
       }>('/appointments/hold', {
         method: 'POST',
         token: accessToken || undefined,
-        headers: { 'Idempotency-Key': `hold-${effectiveDcId}-${target.startUtc}` },
+        headers: { 'Idempotency-Key': crypto.randomUUID() },
         body: JSON.stringify({
           doctorClinicId: effectiveDcId,
           slotStartUtc: target.startUtc,
-          turnstileToken: 'mock-turnstile-ok',
+          turnstileToken: verification.token,
           source: 'web',
         }),
       });
@@ -110,12 +107,13 @@ export default function BookAppointmentPage({
     } catch (err: any) {
       setError(err.message || 'Could not hold slot');
     } finally {
+      verification.reset();
       setBusy(false);
     }
   };
 
   useEffect(() => {
-    if (preselectedStart && !selectedSlot) {
+    if (preselectedStart && Number.isFinite(Date.parse(preselectedStart)) && !selectedSlot) {
       setSelectedSlot({
         startUtc: preselectedStart,
         endUtc: new Date(new Date(preselectedStart).getTime() + 15 * 60000).toISOString(),
@@ -140,15 +138,16 @@ export default function BookAppointmentPage({
         method: 'POST',
         body: JSON.stringify({
           phone,
-          turnstileToken: 'mock-turnstile-ok',
+          turnstileToken: verification.token,
           purpose: 'booking_verify',
         }),
       });
       setOtpSent(true);
-      if (res.devOtpPreview) setDevOtpHint(res.devOtpPreview);
+      if (process.env.NODE_ENV === 'development' && res.devOtpPreview) setDevOtpHint(res.devOtpPreview);
     } catch (err: any) {
       setError(err.message || 'Failed to send OTP');
     } finally {
+      verification.reset();
       setBusy(false);
     }
   };
@@ -224,6 +223,8 @@ export default function BookAppointmentPage({
     URL.revokeObjectURL(url);
   };
 
+  if (isPreview) return <p className="p-8 text-center">Booking is disabled for sample profiles.</p>;
+
   return (
     <div className="mx-auto max-w-2xl px-4 py-8 space-y-6">
       {/* Progress Steps */}
@@ -256,7 +257,7 @@ export default function BookAppointmentPage({
       )}
 
       {/* Step 1: Slot Selection */}
-      {step === 1 && (
+      {step === 1 && binding && (
         <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
           <h1 className="text-lg font-bold text-slate-900">Choose Your Appointment Slot</h1>
           <SlotPicker
@@ -265,9 +266,10 @@ export default function BookAppointmentPage({
             selectedStartUtc={selectedSlot?.startUtc}
             onSelectSlot={(s) => setSelectedSlot(s)}
           />
+          {verification.widget}
           <button
             type="button"
-            disabled={!selectedSlot || busy}
+            disabled={!selectedSlot || busy || !verification.token}
             onClick={() => handleHoldSlot()}
             className="min-h-[48px] w-full rounded-xl bg-emerald-600 font-bold text-white disabled:opacity-50"
           >
@@ -293,6 +295,7 @@ export default function BookAppointmentPage({
           {!accessToken && (
             <div className="space-y-3 border-b border-slate-200 pb-4">
               <h2 className="font-bold text-slate-900">Mobile Verification (OTP)</h2>
+              {verification.widget}
               <div className="flex gap-2">
                 <input
                   type="tel"
@@ -303,7 +306,7 @@ export default function BookAppointmentPage({
                 />
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={busy || !verification.token}
                   onClick={handleSendOtp}
                   className="min-h-[44px] rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white"
                 >

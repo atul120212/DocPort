@@ -30,3 +30,8 @@ blob-report/
 
 # Local uploads / storage
 tmp/
+
+.vercel/
+.env.production
+.env.preview
+.env.development

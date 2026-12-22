@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter } from '@/i18n/routing';
 import { GeneratedSlot } from '@adf/shared';
 import { SlotPicker } from './SlotPicker';
-import { LeafletMap } from './LeafletMap';
+import { ClinicMap } from './DeferredMap';
 import { BadgeCheck, CalendarCheck2, Languages, MapPin, Navigation, Star } from 'lucide-react';
 import { Link } from '@/i18n/routing';
 
@@ -163,7 +163,7 @@ export function DoctorProfileClient({
                 ))}
               </div>
 
-              <LeafletMap
+              <ClinicMap
                 pins={[
                   {
                     id: activeBinding.clinic.id,

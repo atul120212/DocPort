@@ -11,17 +11,17 @@
     "privacy": "Privacy"
   },
   "home": {
-    "heroTitle": "Trusted Doctors in Aligarh, Book in Under 60 Seconds",
-    "heroSubtitle": "Compare qualifications, experience, consultation fee & live timings across Ramghat Road, Civil Lines, Center Point, and AMU Medical Road.",
-    "searchPlaceholder": "Search specialty, doctor, or symptom (e.g. chest pain, sugar, daant dard)...",
+    "heroTitle": "Find a doctor in Aligarh",
+    "heroSubtitle": "Compare fees, check clinic timings and book an appointment.",
+    "searchPlaceholder": "Doctor, specialty or symptom",
     "allAreas": "All Aligarh Areas",
     "searchButton": "Search Doctors",
     "nearMe": "Near Me",
-    "popularSpecialties": "Popular Specialties in Aligarh",
-    "popularAreas": "Browse by Aligarh Area",
-    "featuredDoctors": "Featured Doctors",
+    "popularSpecialties": "Browse by specialty",
+    "popularAreas": "Explore by area",
+    "featuredDoctors": "Featured doctors",
     "sponsoredBadge": "Sponsored",
-    "healthTipsTitle": "Preventive Health Tips (Non-Diagnostic)",
+    "healthTipsTitle": "Before your visit",
     "emergencyBanner": "Medical Emergency in Aligarh? Call 108 Ambulance or view Hospital Helplines"
   },
   "doctorCard": {
@@ -49,7 +49,7 @@
   },
   "common": {
     "loading": "Loading...",
-    "previewBanner": "Preview Mode: Showing sample Aligarh doctors. Connect NEXT_PUBLIC_API_URL to your live API for real-time bookings.",
+    "previewBanner": "Sample directory · Live booking unavailable",
     "language": "हिंदी",
     "grievance": "Grievance Officer"
   }

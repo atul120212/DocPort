@@ -2,10 +2,17 @@
   "name": "@adf/shared",
   "version": "1.0.0",
   "private": true,
+  "sideEffects": false,
   "main": "./dist/index.js",
   "module": "./src/index.ts",
   "types": "./src/index.ts",
+  "typesVersions": { "*": { "postgres": ["src/postgres.ts"] } },
   "exports": {
+    "./postgres": {
+      "types": "./src/postgres.ts",
+      "require": "./dist/postgres.js",
+      "default": "./dist/postgres.js"
+    },
     ".": {
       "types": "./src/index.ts",
       "browser": "./src/index.ts",

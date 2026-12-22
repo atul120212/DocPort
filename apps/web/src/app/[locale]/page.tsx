@@ -1,11 +1,30 @@
+import { Suspense } from 'react';
 import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/routing';
 import { DoctorCard } from '@/components/DoctorCard';
 import { HomeSearchBar } from '@/components/HomeSearchBar';
 import { fetchAreas, fetchSearchDoctors, fetchSpecialties } from '@/lib/api';
-import { ArrowRight, HeartHandshake, MapPin, PhoneCall, ShieldCheck, Stethoscope } from 'lucide-react';
+import { ArrowRight, HeartHandshake, MapPin, PhoneCall, Baby, Bone, HeartPulse, Smile, Stethoscope, Venus } from 'lucide-react';
 
-export const dynamic = 'force-dynamic';
+const icons = {
+  'general-physician': [Stethoscope, 'bg-teal-50 text-teal-700'],
+  cardiologist: [HeartPulse, 'bg-rose-50 text-rose-600'],
+  dentist: [Smile, 'bg-sky-50 text-sky-700'],
+  gynaecologist: [Venus, 'bg-violet-50 text-violet-700'],
+  paediatrician: [Baby, 'bg-amber-50 text-amber-700'],
+  orthopaedic: [Bone, 'bg-indigo-50 text-indigo-600'],
+} as const;
+
+async function Featured({ result }: { result: ReturnType<typeof fetchSearchDoctors> }) {
+  const { items } = await result;
+  return (
+    <>
+      <div className="grid gap-4 lg:grid-cols-2">
+        {items.slice(0, 2).map(doc => <DoctorCard key={doc.doctorClinicId} doctor={doc} />)}
+      </div>
+    </>
+  );
+}
 
 export default async function HomePage({
   params,
@@ -14,56 +33,37 @@ export default async function HomePage({
 }) {
   const { locale } = await params;
   const loc = locale as 'en' | 'hi';
-  const t = await getTranslations('home');
-  const commonT = await getTranslations('common');
-
-  const [{ items: specialties }, { items: areas }, searchRes] = await Promise.all([
-    fetchSpecialties(),
-    fetchAreas(),
-    fetchSearchDoctors({ limit: '4', sort: 'relevance' }),
+  const featured = fetchSearchDoctors({ limit: '2', sort: 'relevance' });
+  const [t, { items: specialties }, { items: areas }] = await Promise.all([
+    getTranslations('home'), fetchSpecialties(), fetchAreas(),
   ]);
-
-  const featured = searchRes.items.slice(0, 2);
+  const symptoms = [
+    ['Fever', 'बुखार'], ['Chest pain', 'सीने में दर्द'], ['Diabetes', 'मधुमेह'],
+    ['Toothache', 'दांत दर्द'], ['Knee pain', 'घुटने का दर्द'],
+  ];
 
   return (
-    <div className="space-y-12 pb-10">
-      {searchRes.isPreview && (
-        <div className="bg-sky-50 border-b border-sky-200 px-4 py-2 text-center text-xs font-medium text-sky-900">
-          {commonT('previewBanner')}
-        </div>
-      )}
-
-      {/* Hero Section */}
-      <section className="bg-gradient-to-b from-emerald-50 via-white to-slate-50 border-b border-slate-200">
-        <div className="mx-auto max-w-6xl px-4 py-10 sm:py-14 space-y-6">
-          <div className="max-w-3xl space-y-3">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-900">
-              <ShieldCheck className="h-4 w-4" />
-              Aligarh Verified Medical Directory
-            </span>
-            <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900">
-              {t('heroTitle')}
-            </h1>
-            <p className="text-sm sm:text-base text-slate-600">{t('heroSubtitle')}</p>
+    <div className="space-y-9 pb-8">
+      <section className="border-b border-emerald-100 bg-gradient-to-r from-[#eafaf6] to-[#d6f5ee]">
+        <div className="mx-auto max-w-6xl px-4 pb-7 sm:pb-9">
+          <div className="relative flex items-center justify-between">
+            <div className="py-7 sm:py-12 md:w-[65%] lg:py-14">
+              <h1 className="text-[2rem] font-extrabold leading-tight tracking-tight sm:text-4xl lg:text-[3.25rem]">
+                {loc === 'hi' ? t('heroTitle') : <>Find a doctor in <span className="text-emerald-700">Aligarh</span></>}
+              </h1>
+              <p className="mt-3 text-sm text-slate-600 sm:text-base lg:text-lg">{t('heroSubtitle')}</p>
+            </div>
+            <div aria-hidden className="absolute bottom-0 right-3 hidden h-[92%] w-[32%] bg-[url('/icons/care.svg')] bg-contain bg-bottom bg-no-repeat md:block" />
           </div>
-
           <HomeSearchBar areas={areas} />
-
-          <div className="flex flex-wrap gap-2 text-xs text-slate-600">
-            <span className="font-semibold text-slate-800">
-              {loc === 'hi' ? 'लोकप्रिय खोज:' : 'Quick symptom search:'}
-            </span>
-            {['Fever / Bukhar', 'Chest pain', 'Sugar / Diabetes', 'Daant dard', 'Knee pain'].map(
-              (chip) => (
-                <Link
-                  key={chip}
-                  href={`/search?q=${encodeURIComponent(chip.split('/')[0].trim())}`}
-                  className="rounded-full border border-slate-200 bg-white px-3 py-1 hover:border-emerald-400 hover:text-emerald-800"
-                >
-                  {chip}
-                </Link>
-              ),
-            )}
+          <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+            <span className="text-slate-600">{loc === 'hi' ? 'लोकप्रिय खोज' : 'Popular searches'}</span>
+            {symptoms.map(([query, hindi]) => (
+              <Link prefetch={false} key={query} href={`/search?q=${encodeURIComponent(query)}`}
+                className="font-semibold text-emerald-800 hover:underline">
+                {loc === 'hi' ? hindi : query}
+              </Link>
+            ))}
           </div>
         </div>
       </section>
@@ -72,43 +72,29 @@ export default async function HomePage({
       <section className="mx-auto max-w-6xl px-4 space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-bold text-slate-900">{t('popularSpecialties')}</h2>
-          <Link href="/search" className="text-sm font-semibold text-emerald-700 hover:underline inline-flex items-center gap-1">
+          <Link prefetch={false} href="/search" className="text-sm font-semibold text-emerald-700 hover:underline inline-flex items-center gap-1">
             {loc === 'hi' ? 'सभी देखें' : 'View all'} <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          {specialties.map((spec) => (
-            <Link
-              key={spec.id}
-              href={`/aligarh/${spec.slug}`}
-              className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white p-4 text-center shadow-sm hover:border-emerald-400 hover:bg-emerald-50/40 min-h-[104px]"
-            >
-              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
-                <Stethoscope className="h-5 w-5" />
-              </span>
-              <span className="text-sm font-semibold text-slate-900">
-                {loc === 'hi' ? spec.nameHi : spec.nameEn}
-              </span>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* Popular Aligarh Areas */}
-      <section className="mx-auto max-w-6xl px-4 space-y-4">
-        <h2 className="text-xl font-bold text-slate-900">{t('popularAreas')}</h2>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {areas.map((area) => (
-            <Link
-              key={area.id}
-              href={`/search?area=${area.slug}`}
-              className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-3.5 text-sm font-semibold text-slate-800 hover:border-emerald-400 hover:text-emerald-800"
-            >
-              <MapPin className="h-4 w-4 shrink-0 text-emerald-600" />
-              <span>{loc === 'hi' ? area.nameHi : area.nameEn}</span>
-            </Link>
-          ))}
+        <div className="grid grid-cols-3 md:grid-cols-6 gap-2 sm:gap-4">
+          {specialties.map((spec) => {
+            const [Icon, color] = icons[spec.slug as keyof typeof icons] || icons['general-physician'];
+            return (
+              <Link prefetch={false}
+                key={spec.id}
+                href={`/aligarh/${spec.slug}`}
+                className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-1 py-4 text-center transition-colors hover:border-emerald-400 hover:bg-emerald-50/40 min-h-[104px]"
+              >
+                <span className={`flex h-12 w-12 items-center justify-center rounded-full ${color}`}>
+                  <Icon strokeWidth={1.8} />
+                </span>
+                <span className="text-xs lg:text-sm font-semibold text-slate-900">
+                  {loc === 'hi' ? spec.nameHi : spec.nameEn}
+                </span>
+              </Link>
+            );
+          })}
         </div>
       </section>
 
@@ -116,13 +102,28 @@ export default async function HomePage({
       <section className="mx-auto max-w-6xl px-4 space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-bold text-slate-900">{t('featuredDoctors')}</h2>
-          <Link href="/search" className="text-sm font-semibold text-emerald-700 hover:underline">
+          <Link prefetch={false} href="/search" className="text-sm font-semibold text-emerald-700 hover:underline">
             {loc === 'hi' ? 'सभी डॉक्टर' : 'Browse all doctors'}
           </Link>
         </div>
-        <div className="grid gap-4 md:grid-cols-2">
-          {featured.map((doc) => (
-            <DoctorCard key={doc.doctorClinicId} doctor={doc} />
+        <Suspense fallback={<div className="h-60 rounded-2xl bg-slate-100" />}>
+          <Featured result={featured} />
+        </Suspense>
+      </section>
+
+      {/* Popular Aligarh Areas */}
+      <section className="mx-auto max-w-6xl px-4 space-y-4">
+        <h2 className="text-xl font-bold text-slate-900">{t('popularAreas')}</h2>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {areas.map((area) => (
+            <Link prefetch={false}
+              key={area.id}
+              href={`/search?area=${area.slug}`}
+              className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-3.5 text-sm font-semibold text-slate-800 hover:border-emerald-400 hover:text-emerald-800"
+            >
+              <MapPin className="h-4 w-4 shrink-0 text-emerald-600" />
+              <span>{loc === 'hi' ? area.nameHi : area.nameEn}</span>
+            </Link>
           ))}
         </div>
       </section>
@@ -148,7 +149,7 @@ export default async function HomePage({
           </ul>
         </div>
 
-        <Link
+        <Link prefetch={false}
           href="/emergency"
           className="flex flex-col justify-between rounded-2xl border border-rose-200 bg-rose-50 p-5 text-rose-950 hover:bg-rose-100"
         >

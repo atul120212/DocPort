@@ -1,3 +1,4 @@
+import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { DoctorProfileClient } from '@/components/DoctorProfileClient';
 import { fetchDoctorProfile } from '@/lib/api';
@@ -10,7 +11,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const { data } = await fetchDoctorProfile(slug);
+  const { data } = await fetchDoctorProfile(slug).catch(handleProfileError);
   const name = String(data.name || 'Doctor');
   return {
     title: `${name} - Aligarh | Book Appointment`,
@@ -24,7 +25,7 @@ export default async function DoctorProfilePage({
   params: Promise<{ locale: string; slug: string }>;
 }) {
   const { locale, slug } = await params;
-  const { data, isPreview } = await fetchDoctorProfile(slug);
+  const { data } = await fetchDoctorProfile(slug).catch(handleProfileError);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const doc = data as any;
 
@@ -69,12 +70,13 @@ export default async function DoctorProfilePage({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
         />
       )}
-      {isPreview && (
-        <div className="bg-sky-50 border-b border-sky-200 px-4 py-2 text-center text-xs text-sky-900">
-          Preview profile mode active. Connect NEXT_PUBLIC_API_URL for live slots & booking.
-        </div>
-      )}
+
       <DoctorProfileClient doctor={doc} locale={locale as 'en' | 'hi'} />
     </>
   );
+}
+
+function handleProfileError(error: unknown): never {
+  if ((error as { status?: number })?.status === 404) notFound();
+  throw error;
 }

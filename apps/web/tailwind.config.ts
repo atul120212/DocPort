@@ -1,12 +1,18 @@
 import type { Config } from 'tailwindcss';
 
-const srcGlob = `${__dirname.replace(/\\/g, '/')}/src/**/*.{js,ts,jsx,tsx,mdx}`;
-
 const config: Config = {
-  content: [srcGlob],
+  content: {
+    relative: true,
+    files: ['./src/**/*.{js,ts,jsx,tsx,mdx}'],
+  },
   theme: {
     extend: {
       colors: {
+        emerald: {
+          50: '#edfaf7', 100: '#d4f5ee', 200: '#ace9df', 300: '#76d7c8',
+          400: '#3cbcad', 500: '#139d90', 600: '#007e74', 700: '#006b64',
+          800: '#095954', 900: '#104844',
+        },
         brand: {
           50: '#ecfdf5',
           100: '#d1fae5',
@@ -17,7 +23,7 @@ const config: Config = {
         },
       },
       fontFamily: {
-        sans: ['"Plus Jakarta Sans"', '"Noto Sans Devanagari"', 'system-ui', 'sans-serif'],
+        sans: ['system-ui', '"Nirmala UI"', 'sans-serif'],
       },
     },
   },

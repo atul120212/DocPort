@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import {
   BadRequestException,
   ForbiddenException,
@@ -6,6 +7,7 @@ import {
   Inject,
   Injectable,
   UnauthorizedException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import {
@@ -66,19 +68,23 @@ export class AuthService {
     const code =
       process.env.OTP_PROVIDER === 'mock' && process.env.FIXED_MOCK_OTP
         ? process.env.FIXED_MOCK_OTP
-        : String(Math.floor(100000 + Math.random() * 900000));
+        : String(randomInt(100000, 1000000));
     const otpHash = sha256Hex(`${phone}:${code}`);
 
     try {
       await this.redis.client.set(`otp:code:${phone}`, otpHash, 'EX', ttlSec);
     } catch {
+      if (process.env.NODE_ENV === 'production' || process.env.VERCEL) throw new ServiceUnavailableException('OTP_UNAVAILABLE');
       this.memoryOtp.set(phone, { hash: otpHash, expiresAt: Date.now() + ttlSec * 1000 });
     }
 
-    await this.smsProvider.sendSms({
+    const delivery = await this.smsProvider.sendSms({
+      otp: code,
       toPhone: phone,
       body: `Your Aligarh Doctor Finder OTP is ${code}. Valid for 5 minutes. Do not share it.`,
     });
+
+    if (!delivery.delivered) throw new ServiceUnavailableException('OTP_SEND_FAILED');
 
     await this.audit.log({
       action: 'OTP_REQUESTED',
@@ -91,7 +97,7 @@ export class AuthService {
     return {
       sent: true,
       expiresInSeconds: ttlSec,
-      ...(process.env.NODE_ENV !== 'production' && process.env.OTP_PROVIDER !== 'msg91'
+      ...(process.env.NODE_ENV !== 'production' && !process.env.VERCEL && process.env.OTP_PROVIDER !== 'msg91'
         ? { devOtpPreview: code }
         : {}),
     };
@@ -115,6 +121,7 @@ export class AuthService {
       await this.redis.client.set(cdKey, '1', 'EX', cooldownSec);
     } catch (err) {
       if (err instanceof HttpException) throw err;
+      if (process.env.NODE_ENV === 'production' || process.env.VERCEL) throw new ServiceUnavailableException('OTP_UNAVAILABLE');
       const now = Date.now();
       const mem = this.memoryDailyCaps.get(dayKey) || { count: 0, cooldownUntil: 0 };
       if (mem.cooldownUntil > now) {
@@ -134,29 +141,25 @@ export class AuthService {
     const phone = normalizeIndianPhone(dto.phone);
     const expectedHash = sha256Hex(`${phone}:${dto.otp}`);
 
-    let storedHash: string | null = null;
+    // Compare and consume in one Redis operation across all API instances.
+    let valid = false;
     try {
-      storedHash = await this.redis.client.get(`otp:code:${phone}`);
+      valid = (await this.redis.client.eval(
+        "if redis.call('GET',KEYS[1]) == ARGV[1] then return redis.call('DEL',KEYS[1]) else return 0 end",
+        1, `otp:code:${phone}`, expectedHash,
+      )) === 1;
     } catch {
+      if (process.env.NODE_ENV === 'production' || process.env.VERCEL) throw new ServiceUnavailableException('OTP_UNAVAILABLE');
       const entry = this.memoryOtp.get(phone);
-      if (entry && entry.expiresAt > Date.now()) {
-        storedHash = entry.hash;
-      }
+      valid = !!entry && entry.expiresAt > Date.now() && entry.hash === expectedHash;
+      if (valid) this.memoryOtp.delete(phone);
     }
-
-    if (!storedHash || storedHash !== expectedHash) {
-      throw new UnauthorizedException('INVALID_OR_EXPIRED_OTP');
-    }
-
-    try {
-      await this.redis.client.del(`otp:code:${phone}`);
-    } catch {
-      this.memoryOtp.delete(phone);
-    }
+    if (!valid) throw new UnauthorizedException('INVALID_OR_EXPIRED_OTP');
 
     const user = await this.dbService.withSystemContext(async (tx) => {
       const existing = await tx.select().from(users).where(eq(users.phone, phone)).limit(1);
       if (existing[0]) {
+        if (existing[0].role !== 'PATIENT') throw new ForbiddenException('STAFF_LOGIN_REQUIRED');
         if (existing[0].status !== 'ACTIVE') {
           throw new ForbiddenException('ACCOUNT_INACTIVE');
         }

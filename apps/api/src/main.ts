@@ -1,4 +1,5 @@
 import './db/load-env';
+import { validateProduction } from './production';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
@@ -7,6 +8,7 @@ import { AppModule } from './app.module';
 import { PiiSafeJsonLogger } from './common/logger.service';
 
 async function bootstrap() {
+  validateProduction(process.env);
   const app = await NestFactory.create(AppModule, {
     logger: new PiiSafeJsonLogger(),
   });
@@ -43,15 +45,14 @@ async function bootstrap() {
     .addBearerAuth()
     .build();
 
-  try {
+  if (process.env.NODE_ENV !== 'production' && !process.env.VERCEL) {
     const document = SwaggerModule.createDocument(app, config);
     SwaggerModule.setup('api/docs', app, document);
-  } catch {
-    // Non-fatal in serverless environments where static Swagger UI assets may not be traced
   }
 
   const port = Number(process.env.PORT || process.env.API_PORT || 4000);
-  await app.listen(port);
+  if (process.env.MYDOC_LOCAL === '1') await app.listen(port, '127.0.0.1');
+  else await app.listen(port);
   process.stdout.write(
     JSON.stringify({ level: 'info', msg: `API listening on port ${port}` }) + '\n',
   );

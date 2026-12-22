@@ -53,6 +53,9 @@ export class RateLimitGuard implements CanActivate {
       }
       return count;
     } catch {
+      if (process.env.NODE_ENV === 'production' || process.env.VERCEL) {
+        throw new HttpException('RATE_LIMIT_UNAVAILABLE', HttpStatus.SERVICE_UNAVAILABLE);
+      }
       return this.incrementMemory(key, windowSeconds);
     }
   }

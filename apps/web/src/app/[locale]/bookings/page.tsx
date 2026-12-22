@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import { formatIstDisplay } from '@adf/shared';
-import { apiFetch } from '@/lib/api';
+import { useVerification } from '@/components/Verification';
+import { apiFetch, isPreview } from '@/lib/api';
 import { Calendar, Download, Shield, Star, Trash2, Users } from 'lucide-react';
 
 export default function PatientBookingsPage() {
   const [token, setToken] = useState('');
+  const verification = useVerification();
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
@@ -36,6 +38,7 @@ export default function PatientBookingsPage() {
   };
 
   useEffect(() => {
+    if (isPreview) return;
     const saved = localStorage.getItem('adf_patient_token');
     if (saved) {
       setToken(saved);
@@ -47,10 +50,10 @@ export default function PatientBookingsPage() {
     setMessage('');
     const res = await apiFetch<{ devOtpPreview?: string }>('/auth/otp/request', {
       method: 'POST',
-      body: JSON.stringify({ phone, turnstileToken: 'mock-ok', purpose: 'login' }),
+      body: JSON.stringify({ phone, turnstileToken: verification.token, purpose: 'login' }),
     });
     setOtpSent(true);
-    if (res.devOtpPreview) setDevOtp(res.devOtpPreview);
+    if (process.env.NODE_ENV === 'development' && res.devOtpPreview) setDevOtp(res.devOtpPreview);
   };
 
   const verifyOtp = async () => {
@@ -126,6 +129,8 @@ export default function PatientBookingsPage() {
     setMessage('Your personal data has been erased.');
   };
 
+  if (isPreview) return <p className="p-8 text-center">Sign-in is disabled in preview.</p>;
+
   if (!token) {
     return (
       <div className="mx-auto max-w-md px-4 py-12">
@@ -142,9 +147,11 @@ export default function PatientBookingsPage() {
             placeholder="10-digit mobile number"
             className="min-h-[44px] w-full rounded-xl border border-slate-300 px-3 text-sm"
           />
+          {verification.widget}
           <button
             type="button"
-            onClick={requestOtp}
+            disabled={!verification.token}
+            onClick={() => requestOtp().catch(() => setMessage('Could not send OTP. Try again.')).finally(verification.reset)}
             className="min-h-[44px] w-full rounded-xl bg-emerald-600 font-semibold text-white"
           >
             Send OTP
@@ -162,7 +169,7 @@ export default function PatientBookingsPage() {
               />
               <button
                 type="button"
-                onClick={verifyOtp}
+                onClick={() => verifyOtp().catch(() => setMessage('Could not verify OTP. Try again.'))}
                 className="min-h-[44px] w-full rounded-xl bg-slate-900 font-semibold text-white"
               >
                 Verify OTP

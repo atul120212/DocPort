@@ -23,25 +23,28 @@ export function DoctorCard({ doctor }: { doctor: DoctorSearchCard }) {
   const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${doctor.clinic.lat},${doctor.clinic.lng}`;
 
   return (
-    <article className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm transition hover:border-emerald-300">
+    <article className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 transition-colors hover:border-emerald-300">
       <div className="flex flex-col gap-4 sm:flex-row sm:justify-between">
-        <div className="flex gap-3.5">
-          <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-700 font-bold text-xl">
+        <div className="flex min-w-0 gap-3">
+          <div className="h-14 w-14 shrink-0 overflow-hidden rounded-full bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-700 font-bold text-xl">
             {doctor.photoUrl ? (
               <img
                 src={doctor.photoUrl}
                 alt={doctor.name}
                 loading="lazy"
+                decoding="async"
+                width={56}
+                height={56}
                 className="h-full w-full object-cover"
               />
             ) : (
-              doctor.name.replace('Dr. ', '').slice(0, 2).toUpperCase()
+              doctor.name.replace(/^Dr\.?\s+/i, '').split(/\s+/).map(part => part[0]).slice(0, 2).join('').toUpperCase()
             )}
           </div>
 
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1 break-words">
             <div className="flex flex-wrap items-center gap-2">
-              <Link
+              <Link prefetch={false}
                 href={`/doctor/${doctor.slug}`}
                 className="text-lg font-bold text-slate-900 hover:text-emerald-700"
               >
@@ -81,7 +84,7 @@ export function DoctorCard({ doctor }: { doctor: DoctorSearchCard }) {
           </div>
         </div>
 
-        <div className="flex flex-col justify-between gap-3 border-t border-slate-100 pt-3 sm:border-t-0 sm:pt-0 sm:items-end sm:text-right">
+        <div className="flex flex-col sm:shrink-0 justify-between gap-3 border-t border-slate-100 pt-3 sm:border-t-0 sm:pt-0 sm:items-end sm:text-right">
           <div className="flex items-center justify-between sm:block">
             <span className="text-xs text-slate-500 block">{t('feeLabel')}</span>
             <span className="text-lg font-bold text-slate-900">₹{doctor.fee}</span>
@@ -108,13 +111,13 @@ export function DoctorCard({ doctor }: { doctor: DoctorSearchCard }) {
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-2.5 border-t border-slate-100 pt-3">
-        <Link
+        <Link prefetch={false}
           href={`/book/${doctor.doctorClinicId}?slug=${doctor.slug}`}
-          className="inline-flex min-h-[44px] flex-1 sm:flex-none items-center justify-center rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white hover:bg-emerald-700"
+          className="inline-flex min-h-[44px] flex-1 sm:flex-none items-center justify-center rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700"
         >
           {t('bookNow')}
         </Link>
-        <Link
+        <Link prefetch={false}
           href={`/doctor/${doctor.slug}`}
           className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 hover:bg-slate-50"
         >
