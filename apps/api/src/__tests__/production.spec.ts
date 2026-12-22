@@ -10,6 +10,13 @@ const config = {
 };
 
 describe('production settings', () => {
+  it('supports Phone.Email without MSG91 and keeps mock SMS out of production', () => {
+    const settings = { ...config, OTP_PROVIDER: 'phone_email', SMS_PROVIDER: 'disabled',
+      MSG91_TEMPLATE_ID: undefined, MSG91_AUTH_KEY: undefined };
+    expect(() => validateProduction(settings)).not.toThrow();
+    expect(() => validateProduction({ ...settings, SMS_PROVIDER: 'mock' })).toThrow('SMS_PROVIDER');
+    expect(() => validateProduction({ ...settings, OTP_PROVIDER: 'mock' })).toThrow('OTP_PROVIDER');
+  });
   it('accepts configured services', () => expect(() => validateProduction(config)).not.toThrow());
   it.each([
     ['JWT_ACCESS_SECRET', 'short'], ['TURNSTILE_PROVIDER', 'mock'], ['SMS_PROVIDER', 'mock'],

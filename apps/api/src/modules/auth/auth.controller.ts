@@ -19,6 +19,19 @@ export class AuthController {
 
   @Public()
   @RequireTurnstile()
+  @RateLimit({ limit: 10, windowSeconds: 60, keyBy: 'ip' })
+  @Post('phone-email')
+  @HttpCode(200)
+  phoneEmail(@Body() body: unknown, @Req() req: Request) {
+    const dto = z.object({
+      userJsonUrl: z.string().max(512),
+      name: verifyOtpSchema.shape.name,
+    }).parse(body);
+    return this.authService.verifyPhoneEmail(dto.userJsonUrl, dto.name, req.ip);
+  }
+
+  @Public()
+  @RequireTurnstile()
   @RateLimit({ limit: 10, windowSeconds: 60, keyBy: 'ip_and_phone' })
   @Post('otp/request')
   @HttpCode(200)

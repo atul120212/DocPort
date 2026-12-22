@@ -7,6 +7,7 @@ import { buildAppointmentIcs, CURRENT_PRIVACY_VERSION, GeneratedSlot } from '@ad
 import { Link } from '@/i18n/routing';
 import { SlotPicker } from '@/components/SlotPicker';
 import { useVerification } from '@/components/Verification';
+import { PhoneEmail, phoneEmailClient } from '@/components/PhoneEmail';
 import { apiFetch, isPreview } from '@/lib/api';
 import { CheckCircle2, Clock, Download, Navigation, ShieldCheck } from 'lucide-react';
 
@@ -296,6 +297,11 @@ export default function BookAppointmentPage({
             <div className="space-y-3 border-b border-slate-200 pb-4">
               <h2 className="font-bold text-slate-900">Mobile Verification (OTP)</h2>
               {verification.widget}
+              {phoneEmailClient ? (
+                <PhoneEmail turnstileToken={verification.token} reset={verification.reset}
+                  name={patientName.trim().length >= 2 ? patientName.trim() : undefined}
+                  onVerified={setAccessToken} />
+              ) : <>
               <div className="flex gap-2">
                 <input
                   type="tel"
@@ -340,6 +346,7 @@ export default function BookAppointmentPage({
                   </div>
                 </div>
               )}
+              </>}
             </div>
           )}
 

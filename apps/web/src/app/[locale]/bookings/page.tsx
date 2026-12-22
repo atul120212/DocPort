@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { formatIstDisplay } from '@adf/shared';
 import { useVerification } from '@/components/Verification';
+import { PhoneEmail, phoneEmailClient } from '@/components/PhoneEmail';
 import { apiFetch, isPreview } from '@/lib/api';
 import { Calendar, Download, Shield, Star, Trash2, Users } from 'lucide-react';
 
@@ -140,6 +141,11 @@ export default function PatientBookingsPage() {
             Verify your mobile number via OTP to view, reschedule, cancel appointments, or manage DPDP privacy.
           </p>
           {message && <p className="text-xs text-rose-700">{message}</p>}
+          {phoneEmailClient ? <>
+            {verification.widget}
+            <PhoneEmail turnstileToken={verification.token} reset={verification.reset}
+              onVerified={(access) => { setToken(access); void loadAccount(access); }} />
+          </> : <>
           <input
             type="tel"
             value={phone}
@@ -176,6 +182,7 @@ export default function PatientBookingsPage() {
               </button>
             </div>
           )}
+          </>}
         </div>
       </div>
     );

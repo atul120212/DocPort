@@ -1,8 +1,10 @@
 export function validateProduction(env: NodeJS.ProcessEnv) {
   if (env.NODE_ENV !== 'production' && !env.VERCEL) return;
   const invalid = new Set<string>();
-  for (const key of ['DATABASE_URL', 'REDIS_URL', 'TURNSTILE_SECRET_KEY', 'MSG91_AUTH_KEY',
-    'MSG91_TEMPLATE_ID', 'JWT_ACCESS_SECRET', 'DATA_ENCRYPTION_KEY', 'CORS_ORIGINS']) {
+  const phoneEmail = env.OTP_PROVIDER === 'phone_email';
+  for (const key of ['DATABASE_URL', 'REDIS_URL', 'TURNSTILE_SECRET_KEY',
+    ...(phoneEmail ? [] : ['MSG91_AUTH_KEY', 'MSG91_TEMPLATE_ID']),
+    'JWT_ACCESS_SECRET', 'DATA_ENCRYPTION_KEY', 'CORS_ORIGINS']) {
     if (!env[key]?.trim() || /change-me|your[-_]|dev_password/i.test(env[key]!)) invalid.add(key);
   }
   for (const key of ['JWT_ACCESS_SECRET', 'DATA_ENCRYPTION_KEY']) {
@@ -10,7 +12,8 @@ export function validateProduction(env: NodeJS.ProcessEnv) {
   }
   if (env.JWT_ACCESS_SECRET === env.DATA_ENCRYPTION_KEY) invalid.add('DATA_ENCRYPTION_KEY');
   for (const [name, required] of Object.entries({
-    TURNSTILE_PROVIDER: 'cloudflare', OTP_PROVIDER: 'msg91', SMS_PROVIDER: 'msg91',
+    TURNSTILE_PROVIDER: 'cloudflare', OTP_PROVIDER: phoneEmail ? 'phone_email' : 'msg91',
+    SMS_PROVIDER: phoneEmail ? 'disabled' : 'msg91',
   })) if (env[name] !== required) invalid.add(name);
   for (const name of ['DISABLE_REDIS', 'DISABLE_QUEUES', 'FIXED_MOCK_OTP']) {
     if (env[name] && env[name] !== 'false') invalid.add(name);

@@ -6,6 +6,8 @@ const PII_KEYS = new Set([
   'password',
   'passwordhash',
   'otp',
+  'userjsonurl',
+  'user_json_url',
   'token',
   'accesstoken',
   'refreshtoken',

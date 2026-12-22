@@ -28,6 +28,7 @@ import { blockedNumbers, memberships, patientProfiles, refreshTokens, users } fr
 import { SmsProvider } from '../../providers/messaging.provider';
 import { SMS_PROVIDER } from '../../providers/providers.module';
 import { RedisService } from '../../providers/redis.service';
+import { verifiedIndianNumber } from '../../providers/phone-email';
 import { AuditService } from '../audit/audit.module';
 
 @Injectable()
@@ -44,9 +45,13 @@ export class AuthService {
   ) {}
 
   async requestOtp(dto: RequestOtpDto, ip?: string) {
+    if (process.env.OTP_PROVIDER === 'phone_email') throw new ForbiddenException('USE_PHONE_EMAIL');
     const phone = normalizeIndianPhone(dto.phone);
+    await this.checkBlocked(phone);
+    return this.sendOtp(phone, dto, ip);
+  }
 
-    // Check blocked_numbers table
+  private async checkBlocked(phone: string) {
     const isBlocked = await this.dbService.withSystemContext(async (tx) => {
       const rows = await tx
         .select()
@@ -58,7 +63,9 @@ export class AuthService {
     if (isBlocked) {
       throw new ForbiddenException('PHONE_NUMBER_BLOCKED');
     }
+  }
 
+  private async sendOtp(phone: string, dto: RequestOtpDto, ip?: string) {
     const dailyMax = Number(process.env.OTP_MAX_DAILY_PER_PHONE || 5);
     const cooldownSec = Number(process.env.OTP_COOLDOWN_SECONDS || 45);
     const ttlSec = Number(process.env.OTP_TTL_SECONDS || 300);
@@ -138,6 +145,7 @@ export class AuthService {
   }
 
   async verifyOtp(dto: VerifyOtpDto, ip?: string) {
+    if (process.env.OTP_PROVIDER === 'phone_email') throw new ForbiddenException('USE_PHONE_EMAIL');
     const phone = normalizeIndianPhone(dto.phone);
     const expectedHash = sha256Hex(`${phone}:${dto.otp}`);
 
@@ -155,7 +163,23 @@ export class AuthService {
       if (valid) this.memoryOtp.delete(phone);
     }
     if (!valid) throw new UnauthorizedException('INVALID_OR_EXPIRED_OTP');
+    return this.loginPatient(phone, dto.name, ip);
+  }
 
+  async verifyPhoneEmail(url: string, name?: string, ip?: string) {
+    if (process.env.OTP_PROVIDER !== 'phone_email') throw new ForbiddenException('PHONE_EMAIL_DISABLED');
+    const phone = await verifiedIndianNumber(url);
+    await this.checkBlocked(phone);
+    // The provider documents no expiry for the URL. Keep only a one-way replay marker.
+    const used = await this.redis.client.set('phone-email:used:' + sha256Hex(url), '1', 'NX')
+      .catch(() => { throw new ServiceUnavailableException('OTP_UNAVAILABLE'); });
+    if (!used) throw new UnauthorizedException('INVALID_OR_EXPIRED_OTP');
+    await this.enforceOtpLimits(phone, Number(process.env.OTP_MAX_DAILY_PER_PHONE || 5),
+      Number(process.env.OTP_COOLDOWN_SECONDS || 45));
+    return this.loginPatient(phone, name, ip);
+  }
+
+  private async loginPatient(phone: string, name?: string, ip?: string) {
     const user = await this.dbService.withSystemContext(async (tx) => {
       const existing = await tx.select().from(users).where(eq(users.phone, phone)).limit(1);
       if (existing[0]) {
@@ -175,7 +199,7 @@ export class AuthService {
         .insert(users)
         .values({
           phone,
-          name: dto.name || 'Patient',
+          name: name || 'Patient',
           role: 'PATIENT',
           status: 'ACTIVE',
           lastLogin: new Date(),

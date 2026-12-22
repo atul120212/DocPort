@@ -35,6 +35,7 @@ describe('API Unit Security & Messaging Tests', () => {
       phone: '+919876543210',
       email: 'patient@example.com',
       patientName: 'Amit Kumar',
+      userJsonUrl: 'private verification URL',
       nested: { otp: '123456', doctorId: 'doc-1' },
     }) as Record<string, unknown>;
 
@@ -42,6 +43,7 @@ describe('API Unit Security & Messaging Tests', () => {
     expect(clean.phone).toBe('[REDACTED]');
     expect(clean.email).toBe('[REDACTED]');
     expect(clean.patientName).toBe('[REDACTED]');
+    expect(clean.userJsonUrl).toBe('[REDACTED]');
     expect((clean.nested as Record<string, unknown>).otp).toBe('[REDACTED]');
     expect((clean.nested as Record<string, unknown>).doctorId).toBe('doc-1');
   });

@@ -11,7 +11,7 @@ Set `NEXT_PUBLIC_DIRECTORY_MODE=preview` in the environment you intend to deploy
 - Follow [Supabase setup](SUPABASE.md) for the owner migration connection, restricted runtime login, private schema, verified TLS and database checks. Run migrations from a protected checkout before promoting a release. Never seed a live project.
 - Provision verified clinic, specialty, area, doctor, schedule, membership and staff records before enabling search. Test an enrolled administrator before enforcing admin two-factor authentication.
 - Provision a persistent Redis service with a Redis protocol URL, support for BullMQ and Lua, and a no-eviction policy. Keep staging and live queues separate.
-- Configure Cloudflare Turnstile for the frontend hostname, an approved MSG91 OTP template using the OTP variable, and approved WhatsApp templates. Use separate credentials in staging. Confirm provider acceptance and actual delivery on a controlled device.
+- Configure Cloudflare Turnstile for the frontend hostname, a mobile verification provider below and approved WhatsApp templates if used. Use separate credentials in staging. Confirm delivery on a controlled device.
 - Keep database and provider secrets out of Git, the web project and every `NEXT_PUBLIC_*` variable.
 
 ## 3. Deploy the API
@@ -24,13 +24,23 @@ Import the same repository as a second Vercel project. Root Directory is `apps/a
 | REDIS_URL | Managed rediss:// URL shared with the worker |
 | CORS_ORIGINS | Exact HTTPS web origins separated by commas, without paths, wildcards or trailing slashes |
 | JWT_ACCESS_SECRET, DATA_ENCRYPTION_KEY | Independent randomly generated secrets of at least 32 characters. Retain the encryption key for existing TOTP records |
-| OTP_PROVIDER, SMS_PROVIDER | Both set to msg91 |
-| MSG91_AUTH_KEY, MSG91_TEMPLATE_ID | Auth key and OTP template ID |
+| OTP_PROVIDER, SMS_PROVIDER | Set to `phone_email` and `disabled` respectively for Phone.Email, or both to `msg91` for MSG91 |
+| MSG91_AUTH_KEY, MSG91_TEMPLATE_ID | Only needed for MSG91 |
 | TURNSTILE_PROVIDER, TURNSTILE_SECRET_KEY | cloudflare and the matching secret |
 | REQUIRE_ADMIN_2FA | true after enrollment |
 | S3_ENDPOINT, S3_REGION, S3_ACCESS_KEY, S3_SECRET_KEY, S3_PRIVATE_BUCKET | Private object storage for document uploads. Test upload and read URLs before use |
 
 Leave DISABLE_REDIS, DISABLE_QUEUES, FIXED_MOCK_OTP and SYNC_NOTIFICATIONS unset. Keep the migration connection off Vercel. Verify `GET /api/v1/health` returns HTTP 200 and both dependency flags are true. This check does not cover queue consumption, storage or provider delivery.
+
+### Phone.Email mobile verification
+
+1. Register your frontend origin at the [Phone.Email dashboard](https://admin.phone.email/). Select the [website phone verification plugin](https://www.phone.email/docs-sign-in-with-phone) with the single button and JSON URL callback. Copy its public client ID.
+2. In the Vercel web project set `NEXT_PUBLIC_PHONE_EMAIL_CLIENT_ID` as Config. In the API project edit the existing `OTP_PROVIDER=phone_email` and `SMS_PROVIDER=disabled` entries. Redeploy both projects together. Keep Turnstile enabled. To switch back to MSG91, clear the public client ID and configure the MSG91 settings above.
+3. Test Book Appointment and My Bookings with a controlled +91 number in staging. Allow the popup. Confirm the browser receives the callback and the API verifies it before issuing a patient session. Check popup cancellation, wrong OTP, retries and provider quota exhaustion.
+
+Phone.Email handles OTP only. Appointment SMS and SMS fallback are disabled. Check [pricing](https://www.phone.email/pricing) before launch and before the six-month offer ends. Configure provider-side limits because API limits apply after the provider sends the OTP.
+
+Treat the verification URL as a credential. Exclude request bodies and outbound verification URLs from telemetry. The API stores one permanent replay hash per successful exchange in persistent Redis. Monitor capacity and avoid flushing these keys. The public integration guide does not document a signed audience or expiry in the JSON response. Confirm app binding and token lifetime with Phone.Email before allowing access to real patient data.
 
 ## 4. Start the worker
 

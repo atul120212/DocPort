@@ -33,8 +33,12 @@ export const TURNSTILE_VERIFIER = 'TURNSTILE_VERIFIER';
     },
     {
       provide: SMS_PROVIDER,
-      useFactory: () =>
-        process.env.SMS_PROVIDER === 'msg91' ? new Msg91SmsProvider() : new MockSmsProvider(),
+      useFactory: () => {
+        if (process.env.SMS_PROVIDER === 'disabled') {
+          return { sendSms: async () => ({ providerMsgId: '', delivered: false, error: 'SMS_DISABLED' }) };
+        }
+        return process.env.SMS_PROVIDER === 'msg91' ? new Msg91SmsProvider() : new MockSmsProvider();
+      },
     },
     {
       provide: EMAIL_PROVIDER,
